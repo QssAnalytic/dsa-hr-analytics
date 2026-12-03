@@ -205,12 +205,14 @@
     var rs = results(T, names).sort(function (a, b) { return level(b).pos - level(a).pos || a.p - b.p; });
     var sigs = rs.filter(function (r) { return r.p < 0.05; });
     var h = '<p class="cik">FEATURE REPORT · TARGET: ' + esc(T.name) + ' · ' + esc(site().dsName()) + '</p>';
-    h += '<div class="citw"><table class="dg-rt"><thead><tr><th>Feature</th><th>Test</th><th class="dg-sc">Strength<span class="dg-lv" data-noi18n><i>' + bi('low', 'zəif') + '</i><i>' + bi('medium', 'orta') + '</i><i>' + bi('high', 'güclü') + '</i></span></th><th>Coefficient</th><th>p</th><th>Significance</th></tr></thead><tbody>';
+    h += '<div class="citw"><table class="dg-rt"><thead><tr><th>Feature</th><th>Test</th><th class="dg-sc">Strength<span class="dg-lv" data-noi18n><i>' + bi('low', 'zəif') + '</i><i>' + bi('medium', 'orta') + '</i><i>' + bi('high', 'güclü') + '</i></span></th><th>Significance</th></tr></thead><tbody>';
     rs.forEach(function (r) {
-      var L = level(r), pos = Math.max(0.02, L.pos) * 100;
-      h += '<tr' + (r.p < 0.05 ? '' : ' class="off"') + '><td class="dg-f">' + esc(r.name) + '</td><td class="dg-tn">' + r.test + '</td>' +
-        '<td class="dg-sc"><div class="dg-trk"><i style="width:' + pos.toFixed(1) + '%;background:' + L.col + '"></i></div></td>' +
-        '<td class="dg-cf"><b>' + effName(r) + ' = ' + f(r.effect, 2) + '</b></td><td class="dg-p">' + (r.p < 0.001 ? '&lt; 0.001' : f(r.p, 3)) + '</td>' +
+      var L = level(r), pos = Math.max(0.02, L.pos) * 100, inside = pos > 24, th = r.kind === 'chi' ? ['0.10', '0.15'] : ['0.30', '0.70'];
+      var lab = effName(r) + ' = ' + f(r.effect, 2);
+      h += '<tr' + (r.p < 0.05 ? '' : ' class="off"') + ' title="p ' + (r.p < 0.001 ? '< 0.001' : '= ' + f(r.p, 3)) + '"><td class="dg-f">' + esc(r.name) + '</td><td class="dg-tn">' + r.test + '</td>' +
+        '<td class="dg-sc"><div class="dg-trk"><i style="width:' + pos.toFixed(1) + '%;background:' + L.col + '">' + (inside ? '<b>' + lab + '</b>' : '') + '</i>' +
+        (inside ? '' : '<b class="out" style="left:calc(' + pos.toFixed(1) + '% + 8px)">' + lab + '</b>') +
+        '<em class="tk' + (pos > 33.4 ? ' in' : '') + '" style="left:33.33%">' + th[0] + '</em><em class="tk' + (pos > 66.7 ? ' in' : '') + '" style="left:66.67%">' + th[1] + '</em></div></td>' +
         '<td data-noi18n>' + (r.p < 0.05 ? '<span class="dg-badge ok"><i></i>' + bi('Important', 'Vacib') + '</span>' : '<span class="dg-badge no"><i></i>' + bi('Not important', 'Vacib deyil') + '</span>') + '</td></tr>';
     });
     h += '</tbody></table>';
