@@ -200,11 +200,6 @@
     var rs = results(T, names).sort(function (a, b) { return b.effect - a.effect; });
     var sigs = rs.filter(function (r) { return r.p < 0.05; });
     var h = '<p class="cik">FEATURE REPORT · TARGET: ' + esc(T.name) + ' · ' + esc(site().dsName()) + '</p>';
-    var top = sigs.slice(0, 3).map(function (r) { return '<b>' + esc(r.name) + '</b> (' + effName(r) + ' = ' + f(r.effect, 2) + ')'; }).join(', ');
-    h += '<p class="dg-lede" data-noi18n>' + (sigs.length
-      ? bi(sigs.length + ' of ' + rs.length + ' features have a significant relationship with <b>' + esc(T.name) + '</b> (p &lt; 0.05). The strongest: ' + top + '.',
-           rs.length + ' dəyişəndən ' + sigs.length + '-nin <b>' + esc(T.name) + '</b> ilə statistik əhəmiyyətli əlaqəsi var (p &lt; 0.05). Ən güclüləri: ' + top + '.')
-      : bi('None of the selected features has a significant relationship with <b>' + esc(T.name) + '</b> (all p ≥ 0.05).', 'Seçilmiş dəyişənlərin heç birinin <b>' + esc(T.name) + '</b> ilə əhəmiyyətli əlaqəsi yoxdur (bütün p ≥ 0.05).')) + '</p>';
     h += '<div class="dg-rank">';
     rs.forEach(function (r) {
       var st = strength(r), w = Math.max(1.5, Math.min(100, r.effect * 100));
