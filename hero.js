@@ -516,6 +516,9 @@
     nbName: function () { return nbName(); },
     numCols: function () { return ds.num.filter(function (c) { return c.d.std > 0; }).map(function (c) { return { name: c.name, nums: c.nums, d: c.d }; }); },
     dsName: function () { return ds.name.replace(" (sample)", ""); },
+    table: function () { return { head: ds.head.slice(), rows: ds.rows, name: ds.name.replace(" (sample)", "") }; },
+    replace: function (rows, name) { setData(rows, name, false); },
+    xlsxOf: function (head, rows) { return PZ.xlsx(head, rows); },
     allCols: function () { return ds.cols.map(function (c) { return { name: c.name, numeric: !!c.numeric, raw: c.raw, nums: c.nums }; }); }
   };
   window.HRHero = { dlNotebook: function () { loadTarget = "download"; var n = notebook(cells()); loadTarget = "drive"; return n; }, apply: apply, report: function () { return report(); }, slides: function () { return slides(); }, notebook: function () { return notebook(cells()); }, xlsx: function () { return PZ.xlsx(ds.head, ds.rows); } };
