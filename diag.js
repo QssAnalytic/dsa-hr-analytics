@@ -284,7 +284,7 @@
     var h = '<p class="cik">CORRELATION MATRIX · ' + (cmMethod === 'pearson' ? 'PEARSON' : 'SPEARMAN') + ' · ' + cs.length + ' NUMERICAL FEATURES</p>';
     h += '<div class="dg-seg" role="group" aria-label="Method"><button type="button" data-cm="pearson" aria-pressed="' + (cmMethod === 'pearson') + '" class="' + (cmMethod === 'pearson' ? 'on' : '') + '">Pearson</button><button type="button" data-cm="spearman" aria-pressed="' + (cmMethod === 'spearman') + '" class="' + (cmMethod === 'spearman' ? 'on' : '') + '">Spearman</button></div>';
     var big = cs.length > 14;
-    h += '<div class="dg-cmw"><table class="dg-cm' + (big ? ' sm' : '') + '"><colgroup><col class="rh">' + cs.map(function () { return '<col>'; }).join('') + '</colgroup><thead><tr><th></th>' + cs.map(function (c) { return '<th><span>' + esc(c.name) + '</span></th>'; }).join('') + '</tr></thead><tbody>';
+    h += '<div class="dg-cmw"><table class="dg-cm' + (big ? ' sm' : '') + '"><colgroup><col class="rh">' + cs.map(function () { return '<col>'; }).join('') + '</colgroup><thead><tr><th></th>' + cs.map(function (c) { return '<th title="' + esc(c.name) + '">' + esc(c.name).replace(/([a-z])([A-Z])/g, '$1<wbr>$2') + '</th>'; }).join('') + '</tr></thead><tbody>';
     cs.forEach(function (c, i) {
       h += '<tr><th title="' + esc(c.name) + '">' + esc(c.name) + '</th>' + M[i].map(function (r, j) {
         var dark = Math.abs(r) > 0.55;
