@@ -268,8 +268,8 @@
   }
 
   function heat(r) { // blue (−1) · white (0) · red (+1)
-    var a = Math.min(1, Math.abs(r)), c = r < 0 ? [42, 120, 214] : [227, 73, 72];
-    var mix = function (i) { return Math.round(255 + (c[i] - 255) * a); };
+    var a = Math.min(1, Math.abs(r)), c = r < 0 ? [42, 120, 214] : [227, 73, 72], b = [242, 242, 247];
+    var mix = function (i) { return Math.round(b[i] + (c[i] - b[i]) * a); };
     return 'rgb(' + mix(0) + ',' + mix(1) + ',' + mix(2) + ')';
   }
   function matrix(T, names) {
@@ -284,9 +284,9 @@
     var h = '<p class="cik">CORRELATION MATRIX · ' + (cmMethod === 'pearson' ? 'PEARSON' : 'SPEARMAN') + ' · ' + cs.length + ' NUMERICAL FEATURES</p>';
     h += '<div class="dg-seg" role="group" aria-label="Method"><button type="button" data-cm="pearson" aria-pressed="' + (cmMethod === 'pearson') + '" class="' + (cmMethod === 'pearson' ? 'on' : '') + '">Pearson</button><button type="button" data-cm="spearman" aria-pressed="' + (cmMethod === 'spearman') + '" class="' + (cmMethod === 'spearman' ? 'on' : '') + '">Spearman</button></div>';
     var big = cs.length > 14;
-    h += '<div class="dg-cmw"><table class="dg-cm' + (big ? ' sm' : '') + '"><thead><tr><th></th>' + cs.map(function (c) { return '<th><span>' + esc(c.name) + '</span></th>'; }).join('') + '</tr></thead><tbody>';
+    h += '<div class="dg-cmw"><table class="dg-cm' + (big ? ' sm' : '') + '"><colgroup><col class="rh">' + cs.map(function () { return '<col>'; }).join('') + '</colgroup><thead><tr><th></th>' + cs.map(function (c) { return '<th><span>' + esc(c.name) + '</span></th>'; }).join('') + '</tr></thead><tbody>';
     cs.forEach(function (c, i) {
-      h += '<tr><th>' + esc(c.name) + '</th>' + M[i].map(function (r, j) {
+      h += '<tr><th title="' + esc(c.name) + '">' + esc(c.name) + '</th>' + M[i].map(function (r, j) {
         var dark = Math.abs(r) > 0.55;
         return '<td style="background:' + heat(r) + ';color:' + (dark ? '#fff' : '#2E2E38') + '" title="' + esc(c.name) + ' × ' + esc(cs[j].name) + ': ' + f(r, 3) + '">' + (i === j ? '1' : f(r, 2)) + '</td>';
       }).join('') + '</tr>';

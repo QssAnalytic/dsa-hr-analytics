@@ -590,14 +590,15 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 .dg-seg{display:inline-flex;border:2px solid var(--ink);margin-bottom:12px}
 .dg-seg button{border:0;background:#fff;font:inherit;font-weight:700;padding:6px 16px;cursor:pointer}.dg-seg button.on{background:var(--ink);color:#fff}
 .dg-cmw{overflow:auto;max-height:78vh}
-.dg-cm{border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
-.dg-cm td{width:46px;height:34px;text-align:center;border:1px solid #fff}
-.dg-cm.sm td{width:36px;height:28px;font-size:10px}
-.dg-cm tbody th{text-align:right;padding:0 8px;font-weight:600;white-space:nowrap;position:sticky;left:0;background:#fff}
-.dg-cm thead th{height:150px;vertical-align:bottom;padding:0 0 6px;font-weight:600}
+.dg-cm{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;width:100%;table-layout:fixed}
+.dg-cm col.rh{width:190px}
+.dg-cm td{height:38px;text-align:center;border:1px solid #fff;overflow:hidden}
+.dg-cm.sm td{height:30px;font-size:11px}
+.dg-cm tbody th{text-align:right;padding:0 10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff}
+.dg-cm thead th{height:150px;vertical-align:bottom;padding:0 0 6px;font-weight:600;overflow:hidden}
 .dg-cm thead th span{display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
 .dg-leg{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13px;color:var(--g)}
-.dg-leg i{display:block;width:120px;height:12px;background:linear-gradient(90deg,rgb(42,120,214),#fff)}.dg-leg i.p{background:linear-gradient(90deg,#fff,rgb(227,73,72))}
+.dg-leg i{display:block;width:120px;height:12px;background:linear-gradient(90deg,rgb(42,120,214),#F2F2F7)}.dg-leg i.p{background:linear-gradient(90deg,#F2F2F7,rgb(227,73,72))}
 @media screen and (max-width:900px){.dgp{grid-template-columns:1fr}.dg-row{grid-template-columns:1fr}}
 @media screen and (max-width:900px){.cip{grid-template-columns:1fr}.cicards{grid-template-columns:1fr}}
 </style></head><body class='web'><nav class='top'><div class='wrap row'><p class='brand'><b>Data Science Academy</b> · Statistics &amp; Machine Learning</p><div class='links'><button id='rep-toggle' type='button' class='rtog' aria-pressed='false'>Create report</button><a id='rep-link' class='rlink' href='#report' hidden>Report (0)</a><a href='#data'>Data</a><a href='#lab'>Lab</a><a href='#quality'>Quality</a></div></div><div class='sbar'><div class='wrap sbrow'><p class='sbl'>Sessions</p><button type='button' class='stab on' data-s='1' aria-pressed='true'><b>Session 1</b><span>Available now</span></button><button type='button' class='stab' data-s='2' aria-pressed='false'><b>Session 2</b><span>Available now</span></button><button type='button' class='stab' data-s='3' aria-pressed='false'><b>Session 3</b><span>🔒 From 12 Dec</span></button><button type='button' class='stab' data-s='4' aria-pressed='false'><b>Session 4</b><span>🔒 From 19 Dec</span></button><button type='button' class='stab' data-s='5' aria-pressed='false'><b>Session 5</b><span>🔒 From 26 Dec</span></button><button type='button' class='stab' data-s='6' aria-pressed='false'><b>Session 6</b><span>🔒 From 2 Jan</span></button></div></div></nav><main id='sess1'><header class='cover hero' id='data'><div class='wrap'>
@@ -752,7 +753,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   var m=/^#session-([1-6])$/.exec(location.hash);if(m&&m[1]!=="1")show(+m[1]);
 })();
 </script>
-<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1795731672'></script><script src='pdfzip.js?v=1795731672'></script><script src='hero.js?v=1796330000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1795731672'></script><script src='lab.js?v=1795731672'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796240000'></script><script src='diag.js?v=1796335000'></script><script src='i18n.js?v=1796240000'></script><script>
+<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1795731672'></script><script src='pdfzip.js?v=1795731672'></script><script src='hero.js?v=1796330000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1795731672'></script><script src='lab.js?v=1795731672'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796240000'></script><script src='diag.js?v=1796336000'></script><script src='i18n.js?v=1796240000'></script><script>
 (function(){var f=document.getElementById('flow');if(!f)return;function set(n){[].forEach.call(f.children,function(li){var k=+li.dataset.f;li.className=k<n?'done':k===n?'now':''})}
 var out=document.getElementById('descout'),cat=document.getElementById('catout');function chk(){if((out&&!out.hidden)||(cat&&!cat.hidden))set(3);else set(2)}
 if(window.MutationObserver){var mo=new MutationObserver(chk);[out,cat].forEach(function(e){e&&mo.observe(e,{attributes:true,attributeFilter:['hidden']})})}
