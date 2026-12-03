@@ -93,7 +93,7 @@
   }
 
   function bar(r) {
-    var pad = r.me * 0.6 || 1, a = r.lo - pad, b = r.hi + pad, w = 560, h = 64;
+    var pad = r.me * 0.6 || 1, a = r.lo - pad, b = r.hi + pad, w = 560, h = 84;
     var x = function (v) { return 20 + (v - a) / (b - a) * (w - 40); };
     return '<svg class="cibar" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + esc(r.name) + ': ' + f(r.lo, dec(r.mean)) + ' to ' + f(r.hi, dec(r.mean)) + '">' +
       '<line x1="20" y1="30" x2="' + (w - 20) + '" y2="30" stroke="#E0E0E8" stroke-width="2"/>' +
@@ -101,9 +101,9 @@
       '<line x1="' + x(r.lo) + '" y1="18" x2="' + x(r.lo) + '" y2="42" stroke="#2E2E38" stroke-width="3"/>' +
       '<line x1="' + x(r.hi) + '" y1="18" x2="' + x(r.hi) + '" y2="42" stroke="#2E2E38" stroke-width="3"/>' +
       '<circle cx="' + x(r.mean) + '" cy="30" r="10" fill="#FFE600" stroke="#2E2E38" stroke-width="3"/>' +
-      '<text x="' + x(r.lo) + '" y="60" text-anchor="middle" font-size="13" fill="#747480">' + f(r.lo, dec(r.mean)) + '</text>' +
+      '<text x="' + x(r.lo) + '" y="72" text-anchor="middle" font-size="24" font-weight="800" fill="#2E2E38">' + f(r.lo, dec(r.mean)) + '</text>' +
       '<text x="' + x(r.mean) + '" y="12" text-anchor="middle" font-size="13" font-weight="700" fill="#2E2E38">x̄ ' + f(r.mean, dec(r.mean)) + '</text>' +
-      '<text x="' + x(r.hi) + '" y="60" text-anchor="middle" font-size="13" fill="#747480">' + f(r.hi, dec(r.mean)) + '</text></svg>';
+      '<text x="' + x(r.hi) + '" y="72" text-anchor="middle" font-size="24" font-weight="800" fill="#2E2E38">' + f(r.hi, dec(r.mean)) + '</text></svg>';
   }
 
   function render(rows, lv) {
@@ -113,7 +113,7 @@
     rows.forEach(function (r) {
       if (r.bad) { h += '<div class="cicard"><p class="cin">' + esc(r.name) + '</p><p class="muted">Not enough values (n = ' + r.n + ').</p></div>'; return; }
       var d = dec(r.mean);
-      h += '<div class="cicard"><div class="cih"><p class="cin">' + esc(r.name) + '</p><p class="civ">' + f(r.lo, d) + ' – ' + f(r.hi, d) + '</p></div>' + bar(r) +
+      h += '<div class="cicard"><div class="cih"><p class="cin">' + esc(r.name) + '</p></div>' + bar(r) +
         '<p class="cis" data-noi18n><span class="ci-en">We are <b>' + L + '</b> confident that the population mean of <b>' + esc(r.name) + '</b> is between <b>' + f(r.lo, d) + '</b> and <b>' + f(r.hi, d) + '</b>.</span>' +
         '<span class="ci-az"><b>' + L + '</b> əminliklə deyə bilərik ki, populyasiyada <b>' + esc(r.name) + '</b> dəyişəninin ortası <b>' + f(r.lo, d) + '</b> ilə <b>' + f(r.hi, d) + '</b> arasındadır.</span></p></div>';
     });
