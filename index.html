@@ -580,6 +580,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 .dg-trk .tk.in{border-left-color:rgba(255,255,255,.8);color:rgba(255,255,255,.9)}
 .dg-trk b.out{z-index:1;background:#F0F0F4;padding:0 4px!important}
 .dg-rt tr.off td{color:#8A8A98}.dg-rt tr.off .dg-trk i{opacity:.55}
+.dg-rt td.dg-an{font-size:13px;color:#4A4A56;font-variant-numeric:tabular-nums}
 .dg-badge{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px}.dg-badge i{width:10px;height:10px;border-radius:50%}
 .dg-badge.ok{color:#127A50}.dg-badge.ok i{background:#149174}.dg-badge.no{color:#C0283E}.dg-badge.no i{background:#D6334A}
 .dg-h{font-size:18px;font-weight:800;margin:22px 0 6px}.dg-h small{font-weight:500;font-size:13px;color:var(--g);margin-left:8px}
@@ -753,7 +754,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   var m=/^#session-([1-6])$/.exec(location.hash);if(m&&m[1]!=="1")show(+m[1]);
 })();
 </script>
-<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1795731672'></script><script src='pdfzip.js?v=1795731672'></script><script src='hero.js?v=1796330000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1795731672'></script><script src='lab.js?v=1795731672'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796240000'></script><script src='diag.js?v=1796337000'></script><script src='i18n.js?v=1796240000'></script><script>
+<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1795731672'></script><script src='pdfzip.js?v=1795731672'></script><script src='hero.js?v=1796330000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1795731672'></script><script src='lab.js?v=1795731672'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796240000'></script><script src='diag.js?v=1796338000'></script><script src='i18n.js?v=1796240000'></script><script>
 (function(){var f=document.getElementById('flow');if(!f)return;function set(n){[].forEach.call(f.children,function(li){var k=+li.dataset.f;li.className=k<n?'done':k===n?'now':''})}
 var out=document.getElementById('descout'),cat=document.getElementById('catout');function chk(){if((out&&!out.hidden)||(cat&&!cat.hidden))set(3);else set(2)}
 if(window.MutationObserver){var mo=new MutationObserver(chk);[out,cat].forEach(function(e){e&&mo.observe(e,{attributes:true,attributeFilter:['hidden']})})}

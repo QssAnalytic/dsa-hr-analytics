@@ -202,7 +202,7 @@
   }
 
   function report(T, names) {
-    var rs = results(T, names).sort(function (a, b) { return level(b).pos - level(a).pos || a.p - b.p; });
+    var rs = results(T, names).sort(function (a, b) { var A = a.kind === 'anova', B = b.kind === 'anova'; if (A !== B) return A ? 1 : -1; return A ? b.F - a.F : (level(b).pos - level(a).pos || a.p - b.p); });
     var sigs = rs.filter(function (r) { return r.p < 0.05; });
     var h = '<p class="cik">FEATURE REPORT · TARGET: ' + esc(T.name) + ' · ' + esc(site().dsName()) + '</p>';
     h += '<div class="citw"><table class="dg-rt"><thead><tr><th>Feature</th><th>Test</th><th class="dg-sc">Strength<span class="dg-lv" data-noi18n><i>' + bi('low', 'zəif') + '</i><i>' + bi('medium', 'orta') + '</i><i>' + bi('high', 'güclü') + '</i></span></th><th>Significance</th></tr></thead><tbody>';
@@ -210,14 +210,15 @@
       var L = level(r), pos = Math.max(0.02, L.pos) * 100, inside = pos > 24, th = r.kind === 'chi' ? ['0.10', '0.15'] : ['0.30', '0.70'];
       var lab = effName(r) + ' = ' + f(r.effect, 2);
       h += '<tr' + (r.p < 0.05 ? '' : ' class="off"') + ' title="p ' + (r.p < 0.001 ? '< 0.001' : '= ' + f(r.p, 3)) + '"><td class="dg-f">' + esc(r.name) + '</td><td class="dg-tn">' + r.test + '</td>' +
+        (r.kind === 'anova' ? '<td class="dg-sc dg-an">F = ' + f(r.F, 2) + ' · p ' + (r.p < 0.001 ? '&lt; 0.001' : '= ' + f(r.p, 3)) + '</td>' :
         '<td class="dg-sc"><div class="dg-trk"><i style="width:' + pos.toFixed(1) + '%;background:' + L.col + '">' + (inside ? '<b>' + lab + '</b>' : '') + '</i>' +
         (inside ? '' : '<b class="out" style="left:calc(' + pos.toFixed(1) + '% + 8px)">' + lab + '</b>') +
-        '<em class="tk' + (pos > 33.4 ? ' in' : '') + '" style="left:33.33%">' + th[0] + '</em><em class="tk' + (pos > 66.7 ? ' in' : '') + '" style="left:66.67%">' + th[1] + '</em></div></td>' +
+        '<em class="tk' + (pos > 33.4 ? ' in' : '') + '" style="left:33.33%">' + th[0] + '</em><em class="tk' + (pos > 66.7 ? ' in' : '') + '" style="left:66.67%">' + th[1] + '</em></div></td>') +
         '<td data-noi18n>' + (r.p < 0.05 ? '<span class="dg-badge ok"><i></i>' + bi('Important', 'Vacib') + '</span>' : '<span class="dg-badge no"><i></i>' + bi('Not important', 'Vacib deyil') + '</span>') + '</td></tr>';
     });
     h += '</tbody></table>';
-    h += '</div><p class="cifm" data-noi18n>' + bi('Ranked by strength. Bar colour: red low, amber medium, green high (|r|, η: 0.30 / 0.70; Cramér\'s V: 0.10 / 0.15). Important = p &lt; 0.05. Test per pair: categorical × categorical → Chi-square (Cramér\'s V); numerical × categorical → ANOVA (η); numerical × numerical → Pearson or Spearman (|r|), chosen by the assumption check.',
-      'Gücə görə sıralanıb. Zolağın rəngi: qırmızı zəif, sarı orta, yaşıl güclü (|r|, η: 0.30 / 0.70; Cramér\'s V: 0.10 / 0.15). Vacib = p &lt; 0.05. Hər cüt üçün test: kateqorik × kateqorik → Chi-square (Cramér\'s V); rəqəmsal × kateqorik → ANOVA (η); rəqəmsal × rəqəmsal → Pearson və ya Spearman (|r|), fərziyyə yoxlamasına görə.') + '</p>';
+    h += '</div><p class="cifm" data-noi18n>' + bi('Bar colour: red low, amber medium, green high (|r|: 0.30 / 0.70; Cramér\'s V: 0.10 / 0.15). ANOVA rows show F and p. Important = p &lt; 0.05. Test per pair: categorical × categorical → Chi-square; numerical × categorical → ANOVA; numerical × numerical → Pearson or Spearman, chosen by the assumption check.',
+      'Zolağın rəngi: qırmızı zəif, sarı orta, yaşıl güclü (|r|: 0.30 / 0.70; Cramér\'s V: 0.10 / 0.15). ANOVA sətirlərində F və p göstərilir. Vacib = p &lt; 0.05. Hər cüt üçün test: kateqorik × kateqorik → Chi-square; rəqəmsal × kateqorik → ANOVA; rəqəmsal × rəqəmsal → Pearson və ya Spearman, fərziyyə yoxlamasına görə.') + '</p>';
     return h;
   }
 
