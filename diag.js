@@ -217,8 +217,7 @@
         '<td data-noi18n>' + (r.p < 0.05 ? '<span class="dg-badge ok"><i></i>' + bi('Important', 'Vacib') + '</span>' : '<span class="dg-badge no"><i></i>' + bi('Not important', 'Vacib deyil') + '</span>') + '</td></tr>';
     });
     h += '</tbody></table>';
-    h += '</div><p class="cifm" data-noi18n>' + bi('Bar colour: red low, amber medium, green high (|r|: 0.30 / 0.70; Cramér\'s V: 0.10 / 0.15). ANOVA rows show F and p. Important = p &lt; 0.05. Test per pair: categorical × categorical → Chi-square; numerical × categorical → ANOVA; numerical × numerical → Pearson or Spearman, chosen by the assumption check.',
-      'Zolağın rəngi: qırmızı zəif, sarı orta, yaşıl güclü (|r|: 0.30 / 0.70; Cramér\'s V: 0.10 / 0.15). ANOVA sətirlərində F və p göstərilir. Vacib = p &lt; 0.05. Hər cüt üçün test: kateqorik × kateqorik → Chi-square; rəqəmsal × kateqorik → ANOVA; rəqəmsal × rəqəmsal → Pearson və ya Spearman, fərziyyə yoxlamasına görə.') + '</p>';
+    h += '</div>';
     return h;
   }
 
