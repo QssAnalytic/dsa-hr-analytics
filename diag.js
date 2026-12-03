@@ -293,13 +293,6 @@
     });
     h += '</tbody></table></div>';
     h += '<div class="dg-leg" aria-hidden="true"><span>−1</span><i></i><span>0</span><i class="p"></i><span>+1</span></div>';
-    // strongest pairs
-    var list = [];
-    for (i = 0; i < cs.length; i++) for (j = i + 1; j < cs.length; j++) list.push({ a: cs[i].name, b: cs[j].name, r: M[i][j] });
-    list.sort(function (x, y) { return Math.abs(y.r) - Math.abs(x.r); });
-    h += '<p class="dg-lede" data-noi18n>' + bi('Strongest pairs: ', 'Ən güclü cütlər: ') + list.slice(0, 4).map(function (x) { return '<b>' + esc(x.a) + ' × ' + esc(x.b) + '</b> ' + f(x.r, 2); }).join(' · ') + '</p>';
-    h += '<p class="cifm" data-noi18n>' + bi('Red: positive, blue: negative; the darker the colour, the stronger the relationship. Very high correlations between features (|r| &gt; 0.8) mean they carry the same information (multicollinearity).',
-      'Qırmızı: müsbət, mavi: mənfi; rəng tündləşdikcə əlaqə güclənir. Dəyişənlər arasında çox yüksək correlation (|r| &gt; 0.8) eyni məlumatı daşıdıqlarını göstərir (multicollinearity).') + '</p>';
     return h;
   }
 
