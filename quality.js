@@ -84,7 +84,10 @@
         var fill, xs = raw.filter(function (v) { return !miss(v); });
         if (m === 'constant') { var cv = $('dqconstv').value.trim(); fill = c.numeric && !isNaN(num(cv)) ? num(cv) : cv; }
         else if (m === 'mode') { var cnt = {}, best = null; xs.forEach(function (v) { var k = String(v).trim(); cnt[k] = (cnt[k] || 0) + 1; if (best == null || cnt[k] > cnt[best]) best = k; }); fill = c.numeric ? num(best) : best; }
-        else if (!c.numeric) { info.push({ name: nm, n: 0, what: bi('skipped: ' + m + ' needs a numerical column (use Mode or Constant)', 'ötürüldü: ' + m + ' rəqəmsal sütun tələb edir (Mode və ya Constant seçin)'), skip: true }); return; }
+        else if (!c.numeric) { // categorical: mean / median are not possible, use the most frequent category
+          var cn = {}, bs = null; xs.forEach(function (v) { var k = String(v).trim(); cn[k] = (cn[k] || 0) + 1; if (bs == null || cn[k] > cn[bs]) bs = k; });
+          idx.forEach(function (i) { rows[i][j] = bs; });
+          info.push({ name: nm, n: idx.length, what: bi('values filled with ', 'dəyər dolduruldu: ') + '<b>' + esc(bs) + '</b> (mode · ' + bi('categorical column', 'kateqorik sütun') + ')' }); return; }
         else { var a = xs.map(num).sort(function (x, y) { return x - y; }); fill = m === 'mean' ? r4(a.reduce(function (s, v) { return s + v; }, 0) / a.length) : quant(a, 0.5); }
         idx.forEach(function (i) { rows[i][j] = fill; });
         info.push({ name: nm, n: idx.length, what: bi('values filled with ', 'dəyər dolduruldu: ') + '<b>' + fmt(fill) + '</b>' + ' (' + (m === 'constant' ? 'constant' : m) + ')' });
