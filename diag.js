@@ -145,6 +145,11 @@
     if (r.kind === 'chi') { var V = r.V; return V > 0.25 ? ['very strong', 'çox güclü'] : V > 0.15 ? ['strong', 'güclü'] : V > 0.10 ? ['moderate', 'orta'] : V > 0.05 ? ['weak', 'zəif'] : ['very weak', 'çox zəif']; }
     var e = r.effect; return e > 0.7 ? ['strong', 'güclü'] : e > 0.3 ? ['moderate', 'orta'] : e > 0.1 ? ['weak', 'zəif'] : ['very weak', 'çox zəif'];
   }
+  function level(r) { // position on a low | medium | high track (each a third) and its colour
+    var t1 = r.kind === 'chi' ? 0.10 : 0.30, t2 = r.kind === 'chi' ? 0.15 : 0.70, mx = r.kind === 'chi' ? 0.40 : 1, e = Math.min(r.effect, mx), pos;
+    if (e <= t1) pos = e / t1 / 3; else if (e <= t2) pos = 1 / 3 + (e - t1) / (t2 - t1) / 3; else pos = 2 / 3 + (e - t2) / (mx - t2) / 3;
+    return { pos: pos, col: e > t2 ? '#149174' : e > t1 ? '#E8A317' : '#D6334A' };
+  }
   function effName(r) { return r.kind === 'chi' ? "Cramér's V" : r.kind === 'anova' ? 'η' : r.test === 'Pearson' ? '|r|' : '|ρ|'; }
   function sig(p) { return p < 0.05 ? '<span class="dg-yes">' + bi('significant', 'əhəmiyyətli') + '</span>' : '<span class="dg-no">' + bi('not significant', 'əhəmiyyətli deyil') + '</span>'; }
 
@@ -197,18 +202,20 @@
   }
 
   function report(T, names) {
-    var rs = results(T, names).sort(function (a, b) { return b.effect - a.effect; });
+    var rs = results(T, names).sort(function (a, b) { return level(b).pos - level(a).pos || a.p - b.p; });
     var sigs = rs.filter(function (r) { return r.p < 0.05; });
     var h = '<p class="cik">FEATURE REPORT · TARGET: ' + esc(T.name) + ' · ' + esc(site().dsName()) + '</p>';
-    h += '<div class="dg-rank">';
+    h += '<div class="citw"><table class="dg-rt"><thead><tr><th>Feature</th><th>Test</th><th class="dg-sc">Strength<span class="dg-lv" data-noi18n><i>' + bi('low', 'zəif') + '</i><i>' + bi('medium', 'orta') + '</i><i>' + bi('high', 'güclü') + '</i></span></th><th>Coefficient</th><th>p</th><th>Significance</th></tr></thead><tbody>';
     rs.forEach(function (r) {
-      var st = strength(r), w = Math.max(1.5, Math.min(100, r.effect * 100));
-      h += '<div class="dg-row' + (r.p < 0.05 ? '' : ' off') + '"><p class="dg-f">' + esc(r.name) + '<small>' + r.test + '</small></p>' +
-        '<div class="dg-bar"><i style="width:' + w + '%"></i></div>' +
-        '<p class="dg-e"><b>' + effName(r) + ' = ' + f(r.effect, 2) + '</b><small data-noi18n>' + bi(st[0], st[1]) + ' · p ' + (r.p < 0.001 ? '&lt; 0.001' : '= ' + f(r.p, 3)) + '</small></p></div>';
+      var L = level(r), pos = Math.max(0.02, L.pos) * 100;
+      h += '<tr' + (r.p < 0.05 ? '' : ' class="off"') + '><td class="dg-f">' + esc(r.name) + '</td><td class="dg-tn">' + r.test + '</td>' +
+        '<td class="dg-sc"><div class="dg-trk"><i style="width:' + pos.toFixed(1) + '%;background:' + L.col + '"></i></div></td>' +
+        '<td class="dg-cf"><b>' + effName(r) + ' = ' + f(r.effect, 2) + '</b></td><td class="dg-p">' + (r.p < 0.001 ? '&lt; 0.001' : f(r.p, 3)) + '</td>' +
+        '<td data-noi18n>' + (r.p < 0.05 ? '<span class="dg-badge ok"><i></i>' + bi('Important', 'Vacib') + '</span>' : '<span class="dg-badge no"><i></i>' + bi('Not important', 'Vacib deyil') + '</span>') + '</td></tr>';
     });
-    h += '</div><p class="cifm" data-noi18n>' + bi('Ranked by effect size (0 = no relationship, 1 = perfect). Grey bars: not significant (p ≥ 0.05). Test per pair: categorical × categorical → Chi-square (Cramér\'s V); numerical × categorical → ANOVA (η); numerical × numerical → Pearson or Spearman (|r|), chosen by the assumption check.',
-      'Effect size-a görə sıralanıb (0 = əlaqə yoxdur, 1 = tam əlaqə). Boz zolaqlar: əhəmiyyətli deyil (p ≥ 0.05). Hər cüt üçün test: kateqorik × kateqorik → Chi-square (Cramér\'s V); rəqəmsal × kateqorik → ANOVA (η); rəqəmsal × rəqəmsal → Pearson və ya Spearman (|r|), fərziyyə yoxlamasına görə.') + '</p>';
+    h += '</tbody></table>';
+    h += '</div><p class="cifm" data-noi18n>' + bi('Ranked by strength. Bar colour: red low, amber medium, green high (|r|, η: 0.30 / 0.70; Cramér\'s V: 0.10 / 0.15). Important = p &lt; 0.05. Test per pair: categorical × categorical → Chi-square (Cramér\'s V); numerical × categorical → ANOVA (η); numerical × numerical → Pearson or Spearman (|r|), chosen by the assumption check.',
+      'Gücə görə sıralanıb. Zolağın rəngi: qırmızı zəif, sarı orta, yaşıl güclü (|r|, η: 0.30 / 0.70; Cramér\'s V: 0.10 / 0.15). Vacib = p &lt; 0.05. Hər cüt üçün test: kateqorik × kateqorik → Chi-square (Cramér\'s V); rəqəmsal × kateqorik → ANOVA (η); rəqəmsal × rəqəmsal → Pearson və ya Spearman (|r|), fərziyyə yoxlamasına görə.') + '</p>';
     return h;
   }
 

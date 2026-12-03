@@ -144,7 +144,7 @@
     'Set the level': 'Səviyyəni yazın', '90%, 95%, 99% or any level': '90%, 95%, 99% və ya istənilən səviyyə',
     'Diagnostic analytics': 'Diagnostic analytics', '1 · TARGET VARIABLE': '1 · TARGET DƏYİŞƏN', '2 · FEATURES': '2 · DƏYİŞƏNLƏR',
     'The variable you want to explain, e.g. Attrition or MonthlyIncome.': 'İzah etmək istədiyiniz dəyişən, məs. Attrition və ya MonthlyIncome.',
-    'Feature report →': 'Feature report →', 'Statistical tests': 'Statistik testlər', 'Correlation matrix': 'Correlation matrix',
+    'Feature report →': 'Feature report →', 'Strength': 'Güc', 'Coefficient': 'Əmsal', 'Significance': 'Əhəmiyyətlilik', 'Test': 'Test', 'Statistical tests': 'Statistik testlər', 'Correlation matrix': 'Correlation matrix',
     'Choose a target variable.': 'Target dəyişən seçin.', 'features selected': 'dəyişən seçilib',
     'Assumptions': 'Fərziyyələr', 'Result': 'Nəticə', 'Groups': 'Qruplar', 'Highest mean': 'Ən yüksək orta',
     'The correlation matrix needs at least two numerical features.': 'Correlation matrix üçün ən azı iki rəqəmsal dəyişən lazımdır.',
