@@ -187,7 +187,7 @@
 
   function run(v) {
     view = v || view;
-    ['report', 'tests', 'matrix'].forEach(function (k) { var b = $('dg-' + k); b.classList.toggle('on', k === view); b.setAttribute('aria-pressed', k === view ? 'true' : 'false'); });
+    ['report', 'matrix'].forEach(function (k) { var b = $('dg-' + k); b.classList.toggle('on', k === view); b.setAttribute('aria-pressed', k === view ? 'true' : 'false'); });
     var msg = $('dgmsg'); msg.textContent = '';
     var T = col($('dgtarget').value), names = chosen();
     if (view !== 'matrix' && !T) { msg.textContent = 'Choose a target variable.'; return; }
@@ -315,7 +315,7 @@
     $('dgnone').addEventListener('click', function () { $('dglist').querySelectorAll('input').forEach(function (c) { c.checked = false; }); count(); });
     $('dglist').addEventListener('change', count);
     $('dgsearch').addEventListener('input', function () { var q = this.value.toLowerCase(); $('dglist').querySelectorAll('label').forEach(function (l) { l.hidden = !!q && l.textContent.toLowerCase().indexOf(q) < 0; }); });
-    ['report', 'tests', 'matrix'].forEach(function (k) { $('dg-' + k).addEventListener('click', function () { run(k); }); });
+    ['report', 'matrix'].forEach(function (k) { $('dg-' + k).addEventListener('click', function () { run(k); }); });
     $('dgout').addEventListener('click', function (e) { var b = e.target.closest('[data-cm]'); if (b) { cmMethod = b.getAttribute('data-cm'); run('matrix'); } });
   }
   window.HRDiag = { test: function (a, b) { readCols(); return test(col(a), col(b)); }, pChi: pChi, pF: pF, pT: pT };
