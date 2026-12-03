@@ -205,7 +205,7 @@
     var rs = results(T, names).sort(function (a, b) { var A = a.kind === 'anova', B = b.kind === 'anova'; if (A !== B) return A ? 1 : -1; return A ? b.F - a.F : (level(b).pos - level(a).pos || a.p - b.p); });
     var sigs = rs.filter(function (r) { return r.p < 0.05; });
     var h = '<p class="cik">FEATURE REPORT · TARGET: ' + esc(T.name) + ' · ' + esc(site().dsName()) + '</p>';
-    h += '<div class="citw"><table class="dg-rt"><thead><tr><th>Feature</th><th>Test</th><th class="dg-sc">Strength<span class="dg-lv" data-noi18n><i>' + bi('low', 'zəif') + '</i><i>' + bi('medium', 'orta') + '</i><i>' + bi('high', 'güclü') + '</i></span></th><th>Significance</th></tr></thead><tbody>';
+    h += '<div class="citw"><table class="dg-rt"><thead><tr><th>Feature</th><th>Test</th><th class="dg-sc"><span class="dg-lv" data-noi18n><i>' + bi('low', 'zəif') + '</i><i>' + bi('medium', 'orta') + '</i><i>' + bi('high', 'güclü') + '</i></span></th><th>Significance</th></tr></thead><tbody>';
     rs.forEach(function (r) {
       var L = level(r), pos = Math.max(0.02, L.pos) * 100, inside = pos > 24, th = r.kind === 'chi' ? ['0.10', '0.15'] : ['0.30', '0.70'];
       var lab = effName(r) + ' = ' + f(r.effect, 2);
