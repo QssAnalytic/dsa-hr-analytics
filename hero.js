@@ -515,7 +515,8 @@
     quality: function (view) { dqMode = view === "outliers" ? "out" : "miss"; renderDQ(); $("quality").scrollIntoView({ behavior: "smooth", block: "start" }); return { shown: dqMode === "out" ? "outliers" : "missing values" }; },
     nbName: function () { return nbName(); },
     numCols: function () { return ds.num.filter(function (c) { return c.d.std > 0; }).map(function (c) { return { name: c.name, nums: c.nums, d: c.d }; }); },
-    dsName: function () { return ds.name.replace(" (sample)", ""); }
+    dsName: function () { return ds.name.replace(" (sample)", ""); },
+    allCols: function () { return ds.cols.map(function (c) { return { name: c.name, numeric: !!c.numeric, raw: c.raw, nums: c.nums }; }); }
   };
   window.HRHero = { dlNotebook: function () { loadTarget = "download"; var n = notebook(cells()); loadTarget = "drive"; return n; }, apply: apply, report: function () { return report(); }, slides: function () { return slides(); }, notebook: function () { return notebook(cells()); }, xlsx: function () { return PZ.xlsx(ds.head, ds.rows); } };
 })();
