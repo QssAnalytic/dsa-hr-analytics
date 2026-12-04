@@ -154,7 +154,7 @@
   function sig(p) { return p < 0.05 ? '<span class="dg-yes">' + bi('significant', 'əhəmiyyətli') + '</span>' : '<span class="dg-no">' + bi('not significant', 'əhəmiyyətli deyil') + '</span>'; }
 
   // ---------- UI ----------
-  var view = 'report', cmMethod = 'pearson';
+  var view = 'report', cmMethod = 'pearson', showP = false;
   function setName() {
     if (!$('dgpanel')) return;
     readCols();
@@ -274,9 +274,9 @@
   }
   // all features: the right measure for each pair type — r (num × num), η (num × cat), Cramér's V (cat × cat)
   function assoc(a, b) {
-    if (a.type === 'num' && b.type === 'num') { var p = pairs(a, b); return p.x.length < 4 ? null : { v: pearsonR(p.x, p.y), m: 'r', name: 'Pearson r' }; }
-    if (a.type === 'num' || b.type === 'num') { var t = a.type === 'num' ? testNumCat(a, b) : testNumCat(b, a); return t ? { v: t.effect, m: 'η', name: 'η (correlation ratio)' } : null; }
-    var c = testCatCat(a, b); return c ? { v: c.V, m: 'V', name: "Cramér's V" } : null;
+    if (a.type === 'num' && b.type === 'num') { var p = pairs(a, b); if (p.x.length < 4) return null; var rr = pearsonR(p.x, p.y); return { v: rr, p: corrTest(rr, p.x.length), m: 'r', name: 'Pearson r' }; }
+    if (a.type === 'num' || b.type === 'num') { var t = a.type === 'num' ? testNumCat(a, b) : testNumCat(b, a); return t ? { v: t.effect, p: t.p, m: 'η', name: 'η (correlation ratio)' } : null; }
+    var c = testCatCat(a, b); return c ? { v: c.V, p: c.p, m: 'V', name: "Cramér's V" } : null;
   }
   function mixed(T, names) {
     var cs = names.map(col).filter(Boolean);
@@ -293,7 +293,7 @@
       h += '<tr><th title="' + esc(c.name) + '">' + esc(c.name) + ' <em>' + (c.type === 'num' ? 'num' : 'cat') + '</em></th>' + M[i].map(function (x, j) {
         if (!x) return '<td title="not enough data">–</td>';
         var dark = Math.abs(x.v) > 0.55;
-        return '<td style="background:' + heat(x.v) + ';color:' + (dark ? '#fff' : '#2E2E38') + '" title="' + esc(c.name) + ' × ' + esc(cs[j].name) + (x.name ? ' · ' + x.name : '') + ': ' + f(x.v, 3) + '">' + (i === j ? '1' : f(x.v, 2) + '<sup>' + x.m + '</sup>') + '</td>';
+        return '<td' + (i === j ? '' : sigCls(x.p)) + ' style="background:' + heat(x.v) + ';color:' + (dark ? '#fff' : '#2E2E38') + '" title="' + esc(c.name) + ' × ' + esc(cs[j].name) + (x.name ? ' · ' + x.name : '') + ': ' + f(x.v, 3) + (i !== j && x.p != null ? ' · ' + pTxt(x.p) : '') + '">' + (i === j ? '1' : f(x.v, 2) + '<sup>' + x.m + '</sup>' + pCell(x.p)) + '</td>';
       }).join('') + '</tr>';
     });
     h += '</tbody></table></div>';
@@ -302,9 +302,14 @@
       'Yalnız r-in işarəsi (istiqaməti) var. η və V 0-dan (əlaqə yoxdur) 1-ə (tam əlaqə) qədərdir: istiqaməti yox, gücü göstərir. Eyni məlumatı daşıyan feature-ləri tapmaq üçün istifadə edin.') + '</p>';
     return h;
   }
+  function pTxt(p) { return p < 0.001 ? 'p < 0.001' : 'p = ' + f(p, 3); }
+  function pCell(p) { return showP && p != null && !isNaN(p) ? '<small class="dg-cp">' + pTxt(p).replace('<', '&lt;') + '</small>' : ''; }
+  function sigCls(p) { return showP && p < 0.05 ? ' class="dg-sig"' : ''; }
   function segs() {
     return '<div class="dg-seg" role="group" aria-label="Method">' + [['pearson', 'Pearson'], ['spearman', 'Spearman'], ['mixed', "All features · r / η / Cramér's V"]].map(function (m) {
-      return '<button type="button" data-cm="' + m[0] + '" aria-pressed="' + (cmMethod === m[0]) + '" class="' + (cmMethod === m[0] ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div>';
+      return '<button type="button" data-cm="' + m[0] + '" aria-pressed="' + (cmMethod === m[0]) + '" class="' + (cmMethod === m[0] ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div>' +
+      '<button type="button" class="dg-ptg' + (showP ? ' on' : '') + '" data-cmp="1" aria-pressed="' + showP + '">' + (showP ? '✓ ' : '') + 'Show p-values</button>' +
+      (showP ? '<span class="dg-pk" data-noi18n><i></i>' + bi('gold frame = p &lt; 0.05 (significant)', 'qızılı çərçivə = p &lt; 0.05 (əhəmiyyətli)') + '</span>' : '');
   }
   function matrix(T, names) {
     if (cmMethod === 'mixed') return mixed(T, names);
@@ -313,17 +318,17 @@
     if (cs.length < 2) return segs() + '<p class="muted">' + 'The correlation matrix needs at least two numerical features.' + '</p>';
     var M = cs.map(function () { return []; });
     for (var i = 0; i < cs.length; i++) for (var j = i; j < cs.length; j++) {
-      var r = 1; if (i !== j) { var p = pairs(cs[i], cs[j]); r = cmMethod === 'pearson' ? pearsonR(p.x, p.y) : pearsonR(ranks(p.x), ranks(p.y)); }
-      M[i][j] = M[j][i] = r;
+      var r = 1, pv = null; if (i !== j) { var p = pairs(cs[i], cs[j]); r = cmMethod === 'pearson' ? pearsonR(p.x, p.y) : pearsonR(ranks(p.x), ranks(p.y)); pv = corrTest(r, p.x.length); }
+      M[i][j] = M[j][i] = { r: r, p: pv };
     }
     var h = '<p class="cik">CORRELATION MATRIX · ' + (cmMethod === 'pearson' ? 'PEARSON' : 'SPEARMAN') + ' · ' + cs.length + ' NUMERICAL FEATURES</p>';
     h += segs();
     var big = cs.length > 14;
     h += '<div class="dg-cmw"><table class="dg-cm' + (big ? ' sm' : '') + '"><colgroup><col class="rh">' + cs.map(function () { return '<col>'; }).join('') + '</colgroup><thead><tr><th></th>' + cs.map(function (c) { return '<th title="' + esc(c.name) + '">' + esc(c.name).replace(/([a-z])([A-Z])/g, '$1<wbr>$2') + '</th>'; }).join('') + '</tr></thead><tbody>';
     cs.forEach(function (c, i) {
-      h += '<tr><th title="' + esc(c.name) + '">' + esc(c.name) + '</th>' + M[i].map(function (r, j) {
-        var dark = Math.abs(r) > 0.55;
-        return '<td style="background:' + heat(r) + ';color:' + (dark ? '#fff' : '#2E2E38') + '" title="' + esc(c.name) + ' × ' + esc(cs[j].name) + ': ' + f(r, 3) + '">' + (i === j ? '1' : f(r, 2)) + '</td>';
+      h += '<tr><th title="' + esc(c.name) + '">' + esc(c.name) + '</th>' + M[i].map(function (x, j) {
+        var r = x.r, dark = Math.abs(r) > 0.55;
+        return '<td' + (i === j ? '' : sigCls(x.p)) + ' style="background:' + heat(r) + ';color:' + (dark ? '#fff' : '#2E2E38') + '" title="' + esc(c.name) + ' × ' + esc(cs[j].name) + ': ' + f(r, 3) + (x.p != null ? ' · ' + pTxt(x.p) : '') + '">' + (i === j ? '1' : f(r, 2) + pCell(x.p)) + '</td>';
       }).join('') + '</tr>';
     });
     h += '</tbody></table></div>';
@@ -344,7 +349,7 @@
     $('dglist').addEventListener('change', count);
     $('dgsearch').addEventListener('input', function () { var q = this.value.toLowerCase(); $('dglist').querySelectorAll('label').forEach(function (l) { l.hidden = !!q && l.textContent.toLowerCase().indexOf(q) < 0; }); });
     ['report', 'matrix'].forEach(function (k) { $('dg-' + k).addEventListener('click', function () { run(k); }); });
-    $('dgout').addEventListener('click', function (e) { var b = e.target.closest('[data-cm]'); if (b) { cmMethod = b.getAttribute('data-cm'); run('matrix'); } });
+    $('dgout').addEventListener('click', function (e) { var b = e.target.closest('[data-cm]'); if (b) { cmMethod = b.getAttribute('data-cm'); run('matrix'); return; } if (e.target.closest('[data-cmp]')) { showP = !showP; run('matrix'); } });
   }
   window.HRDiag = { test: function (a, b) { readCols(); return test(col(a), col(b)); }, pChi: pChi, pF: pF, pT: pT };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
