@@ -32,7 +32,7 @@
       ['constant', 'Constant', 'a value you type'], ['ffill', 'Forward fill', 'previous row’s value · time-ordered data'], ['bfill', 'Backward fill', 'next row’s value · time-ordered data'],
       ['interp', 'Interpolate', 'line between the rows before and after'], ['drop', 'Drop rows', 'remove rows with a missing value']],
     out: [['cap', 'Coerce', 'beyond the bound → the bound · row stays'], ['remove', 'Remove rows', 'drop rows beyond the bounds'],
-      ['median', 'Replace with median', 'outliers treated as errors'], ['log', 'Log transform', 'log(1 + x) on the whole column']],
+      ['median', 'Replace with median', 'outliers treated as errors']],
     rule: [['iqr', 'IQR rule', 'Q1 − 1.5·IQR … Q3 + 1.5·IQR'], ['z', 'Z-score', 'mean ± 3·std'], ['pct', 'Percentile', 'e.g. 1st … 99th'], ['custom', 'Custom', 'your min / max']]
   };
   var VALID = { mean: ['num', 'date'], median: ['num', 'date'], interp: ['num', 'date'] }; // others: every type
