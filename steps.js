@@ -158,6 +158,6 @@
     }, true);
     window.addEventListener('beforeunload', function (e) { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
   }
-  window.HRSteps = { check: check, sheets: sheets, steps: function () { return steps; }, python: python };
+  window.HRSteps = { check: check, sheets: sheets, steps: function () { return steps; }, base: function () { return base; }, python: python };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();

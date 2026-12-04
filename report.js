@@ -57,11 +57,35 @@
         return { kind: "dqm", title: "Data quality · Missing values", sub: sum, svg: rows.length ? barSvg(rows, { color: "#E0362C" }) : null, table: { head: ["Column", "Missing"], rows: rows.map(function (r) { return [r.k, r.label]; }) }, note: rows.length ? "" : "No missing values in any column." }; }
       return { kind: "dqo", title: "Data quality · Outliers (IQR and z-score)", sub: sum, table: tableOf(body.querySelector("table.ot"), 60), note: txt(body.querySelector(".dqfoot")) }; });
   }
-  var mo = new MutationObserver(function () { if (on) scan(); });
-  ["descout", "catout", "dqbody", "dsgrid"].forEach(function (id) { var n = $(id); if (n) mo.observe(n, { childList: true, subtree: true }); });
+  // ---------- Session 2 tools ----------
+  function first(sel) { return document.querySelector(sel); }
+  function s2scan() {
+    var ci = $("ciout"); if (ci && !ci.hidden && ci.querySelector("table.citbl")) addBtn(ci, function () {
+      var svg = ci.querySelector("svg"); return { kind: "ci", title: "Confidence interval", sub: txt(ci.querySelector(".cik")), table: tableOf(ci.querySelector("table.citbl"), 40), svg: svg ? inlineSvg(svg) : null, note: txt(ci.querySelector(".cifm")) }; });
+    var dg = $("dgout"); if (dg && !dg.hidden && dg.querySelector("table")) addBtn(dg, function () {
+      var cm = dg.querySelector(".dg-cm"), t = $("dgtarget");
+      return { kind: "diag", title: cm ? "Correlation matrix" : "Diagnostic analytics · feature report", sub: cm ? "" : "Target: " + (t ? t.value : ""), table: tableOf(dg.querySelector(cm ? ".dg-cm table, table.dg-cm" : "table.dg-rt, table"), 40), note: txt(dg.querySelector(".dg-note")) }; });
+    var du = $("dupout"); if (du && !du.hidden && du.querySelector(".dup-kpi")) addBtn(du, function () {
+      return { kind: "dup", title: "Find duplicates", sub: [].slice.call(du.querySelectorAll(".dup-kpi > div")).map(txt).join(" · "), table: tableOf(du.querySelector("table"), 20), note: txt(du.querySelector("#dupdone")) }; });
+    var q2 = $("dqout2"); if (q2 && !q2.hidden && q2.querySelector(".dup-kpi")) addBtn(q2, function () {
+      return { kind: "dqfix", title: txt(q2.querySelector(".cik")).split(" · ")[0].replace(/^./, function (c) { return c; }), sub: [].slice.call(q2.querySelectorAll(".dup-kpi > div")).map(txt).join(" · "), table: tableOf(q2.querySelector("table.dup-t"), 40) }; });
+    var pr = $("prout"); if (pr && !pr.hidden && pr.querySelector(".dup-kpi")) addBtn(pr, function () {
+      return { kind: "prep", title: txt(pr.querySelector(".cik")).split(" · ")[0], sub: [].slice.call(pr.querySelectorAll(".dup-kpi > div")).map(txt).join(" · "), table: tableOf(pr.querySelector("table.dup-t"), 40) }; });
+    var rep = first("#dq2panel .dqtabs"); if (rep && !$("dq2panel").hidden) addBtn(rep, function () {
+      var miss = $("qm-miss").classList.contains("on"), body = $("dq2rep"), sum = [].slice.call(body.querySelectorAll(".dqsum > div")).map(txt).join(" · ");
+      if (miss) { var rows = [].slice.call(body.querySelectorAll(".sbr:not(.ok)")).map(function (r) { var b = r.querySelector(".sbb"), n = (b && b.getAttribute("title") || "").replace(/^.*: /, "").replace(/ missing$/, ""); return { k: txt(r.querySelector(".sbn")), v: Number(n) || 0, label: n + " · " + txt(r.querySelector(".sbv")) }; });
+        return { kind: "dqm", title: "Data quality · Missing values", sub: sum, svg: rows.length ? barSvg(rows, { color: "#E0362C" }) : null, table: { head: ["Column", "Missing"], rows: rows.map(function (r) { return [r.k, r.label]; }) } }; }
+      return { kind: "dqo", title: "Data quality · Outliers (IQR and z-score)", sub: sum, table: tableOf(body.querySelector("table.ot"), 60) }; });
+    var sb = $("stepsbar"); if (sb && window.HRSteps && HRSteps.steps().length && sb.querySelector(".st-head")) addBtn(sb.querySelector(".st-head"), function () {
+      var st = HRSteps.steps(), b = HRSteps.base();
+      return { kind: "steps", title: "Data preparation steps", sub: b.name.replace(/ \(sample\)$/, "") + " · " + b.rows.length + " × " + b.head.length + " → " + st[st.length - 1].rows.length + " × " + st[st.length - 1].head.length,
+        table: { head: ["Step", "What was done", "Rows × columns"], rows: [["0", "Original", b.rows.length + " × " + b.head.length]].concat(st.map(function (s, i) { return [String(i + 1), s.label, s.rows.length + " × " + s.head.length]; })) } }; });
+  }
+  var mo = new MutationObserver(function () { if (on) { scan(); s2scan(); } });
+  ["descout", "catout", "dqbody", "dsgrid", "ciout", "dgout", "dupout", "dqout2", "prout", "dq2rep", "stepsbar", "dq2panel"].forEach(function (id) { var n = $(id); if (n) mo.observe(n, { childList: true, subtree: true }); });
   document.querySelectorAll(".dsgrid").forEach(function (n) { mo.observe(n, { childList: true }); });
 
-  function setOn(v) { on = v; document.body.classList.toggle("reporting", on); $("rep-toggle").setAttribute("aria-pressed", on ? "true" : "false"); $("rep-toggle").textContent = on ? "Reporting: on" : "Create report"; $("rep-link").hidden = !on && !items.length; if (on) scan(); try { localStorage.setItem(KEY + "-on", on ? "1" : ""); } catch (x) {} }
+  function setOn(v) { on = v; document.body.classList.toggle("reporting", on); $("rep-toggle").setAttribute("aria-pressed", on ? "true" : "false"); $("rep-toggle").textContent = on ? "Reporting: on" : "Create report"; $("rep-link").hidden = !on && !items.length; if (on) { scan(); s2scan(); } try { localStorage.setItem(KEY + "-on", on ? "1" : ""); } catch (x) {} }
   $("rep-toggle").addEventListener("click", function () { setOn(!on); });
 
   // ---------- insights ----------
@@ -86,6 +110,7 @@
       var bi = rr.slice().sort(function (a, b) { return b.i - a.i; }); head = "Outliers: " + (bi[0] && bi[0].i ? bi[0].k + " has the most (" + bi[0].i + " by IQR)" : "none found");
       pts.push(rr.filter(function (r) { return r.i; }).length + " of " + rr.length + " features have IQR outliers; " + rr.filter(function (r) { return r.z; }).length + " have |z| > 3 values.");
       pts.push("The z-score rule flags fewer points on skewed features because a long tail inflates the standard deviation."); }
+    if (!pts.length) { if (it.sub) pts.push(it.sub); if (it.note) pts.push(it.note); }
     pts = pts.filter(Boolean);
     return mode === "slide" ? { headline: head, bullets: pts.slice(0, 3) } : { text: head + ". " + pts.join(" ") };
   }

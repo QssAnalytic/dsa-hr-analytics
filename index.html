@@ -642,6 +642,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 #sess2 .wsbtns .btn[aria-expanded=true]{background:#fff;color:var(--ink);box-shadow:inset 0 -5px 0 var(--y)}
 .dq-new,.dqw td.dq-new{background:#EAF4FF}.dq-n{background:#EAF4FF;color:#0B5CAD;padding:2px 8px}.dq-t th.dq-tn{background:#0B5CAD}.dq-t td.dq-nw{background:#EAF4FF;color:#0B5CAD;font-weight:700}
 .wsg{display:flex;flex-direction:column;gap:6px}.wsgk{margin:0;font-size:11.5px;font-weight:700;letter-spacing:.12em;color:var(--lg)}.wsgb{display:flex;gap:10px;flex-wrap:wrap}#sess2 .wsbtns{gap:28px;align-items:flex-end}
+.s2code{margin-top:18px;padding-top:14px;border-top:2px solid var(--ink)}.s2cb{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.s2cb .dpk{margin:0 6px 0 0}.s2cells{margin-top:12px}
 .stepsbar{margin-top:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);padding:14px 16px;color:#fff}
 .st-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.st-head .dsk{margin:0}.st-head .muted{color:var(--lg);font-size:13px}.st-un{color:var(--y);font-weight:700;font-size:13px}.st-ok{color:#7FD99A;font-weight:700;font-size:13px}
 .st-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.st-list li{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);padding:6px 10px;font-size:13px;max-width:100%}
@@ -841,7 +842,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   function show(n){
     for(var i=1;i<=6;i++){var m=document.getElementById("sess"+i);if(m)m.hidden=(i!==n);}
     document.querySelectorAll(".stab").forEach(function(t){var on=+t.getAttribute("data-s")===n;t.classList.toggle("on",on);t.setAttribute("aria-pressed",on?"true":"false");});
-    if(links)links.style.visibility=n===1?"visible":"hidden";
+    if(links)links.style.visibility=(n===1||n===2)?"visible":"hidden";
     window.scrollTo(0,0);
     try{history.replaceState(null,"",n===1?location.pathname+location.search:"#session-"+n);}catch(e){}
   }
@@ -849,7 +850,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   var m=/^#session-([1-6])$/.exec(location.hash);if(m&&m[1]!=="1")show(+m[1]);
 })();
 </script>
-<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796369000'></script><script src='steps.js?v=1796370000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1795731672'></script><script src='lab.js?v=1795731672'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796341000'></script><script src='dup.js?v=1796369000'></script><script src='prep.js?v=1796369000'></script><script src='quality.js?v=1796369000'></script><script>
+<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796369000'></script><script src='steps.js?v=1796371000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796371000'></script><script src='lab.js?v=1796371000'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796341000'></script><script src='dup.js?v=1796369000'></script><script src='prep.js?v=1796369000'></script><script src='quality.js?v=1796369000'></script><script src='s2code.js?v=1796371000'></script><script>
 /* Session 2 tools: one at a time. Opening a tool closes the other tools and their results, so the new one is not added below. */
 (function () {
   var box = document.querySelector('#sess2 .wsbtns'); if (!box) return;

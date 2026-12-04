@@ -229,5 +229,5 @@
   function labMode() { var on = location.hash === "#lab"; document.body.classList.toggle("labmode", on); if (on) window.scrollTo(0, 0); }
   window.addEventListener("hashchange", labMode); labMode();
   $("labback").addEventListener("click", function () { history.pushState("", document.title, location.pathname + location.search); labMode(); });
-  window.HRLab = { addTab: function (name, codes) { var t = newTab(name, codes); if (location.hash !== "#lab") location.hash = "lab"; else labMode(); startPython().catch(function () {}); return t; }, run: function (code) { return runCode(code); }, cells: function () { return cells; }, tools: TOOLS, ctx: ctx };
+  window.HRLab = { addTab: function (name, codes) { var t = newTab(name, codes); if (location.hash !== "#lab") location.hash = "lab"; else labMode(); startPython().catch(function () {}); return t; }, run: function (code) { return runCode(code); }, put: function (path, text) { return startPython().then(function () { return enqueue(function () { py.FS.writeFile(path, text); }); }); }, cells: function () { return cells; }, tools: TOOLS, ctx: ctx };
 })();
