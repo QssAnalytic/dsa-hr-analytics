@@ -20,7 +20,7 @@
     '⬆ Upload CSV / Excel': '⬆ CSV / Excel yüklə', 'or drop a file here': 'və ya faylı bura atın',
     'CURRENT DATA': 'CARİ DATA', 'Use HR sample data': 'HR nümunə datasından istifadə et', 'Show full data ⤢': 'Bütün datanı göstər ⤢',
     'YOUR DATA AT A GLANCE': 'DATANIZA QISA BAXIŞ', 'rows': 'sətir', 'columns': 'sütun', 'numerical': 'rəqəmsal',
-    'missing values': 'çatışmayan dəyər', 'Using the HR sample data.': 'HR nümunə datası istifadə olunur.',
+    'missing values': 'çatışmayan dəyər', 'Using the HR sample data.': 'HR nümunə datası istifadə olunur.', 'Lower bound': 'Aşağı sərhəd', 'Upper bound': 'Yuxarı sərhəd', 'type your own': 'özünüz yazın', 'Calculated by the rule above. Type a number to set your own constant bound.': 'Yuxarıdakı qaydaya görə hesablanıb. Öz sabit sərhədinizi qoymaq üçün rəqəm yazın.', 'Your own constant bounds. Leave one empty for no limit on that side.': 'Öz sabit sərhədləriniz. Bir tərəfdə limit istəmirsinizsə, boş saxlayın.',
     'Please choose a .csv or .xlsx file.': 'Zəhmət olmasa .csv və ya .xlsx faylı seçin.',
     'Could not read this file:': 'Bu faylı oxumaq olmadı:', 'unknown error': 'naməlum xəta',
     // descriptive analytics panel

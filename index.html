@@ -635,6 +635,16 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 .dqb{border:2px solid var(--ink);background:var(--y);color:var(--ink);font:700 13px/1 inherit;font-family:inherit;padding:8px 12px;cursor:pointer}.dqb.ghost{background:#fff}
 .dqx{border:0;background:none;font-size:20px;line-height:1;color:#B0241B;cursor:pointer;padding:2px 6px}.dq-ok{color:#1E8E3E;font-weight:800}.dq-plan{font-size:13.5px}
 .dqw tr.dq-edrow td{background:#F6F6FA;padding:16px}.dq-ed{display:grid;grid-template-columns:minmax(300px,1fr) 1.6fr;gap:18px}.dq-edf{grid-column:1/-1;display:flex;gap:10px;align-items:center;justify-content:flex-end}.dq-edf .err{margin-right:auto}
+.dq-seg{display:grid;grid-template-columns:repeat(4,1fr);border:2px solid var(--ink);background:#fff;margin:4px 0 0}
+.dq-seg button{border:0;border-left:1px solid #D6D6E0;background:#fff;color:var(--ink);font:inherit;padding:9px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-width:0}
+.dq-seg button:first-child{border-left:0}.dq-seg button b{font-size:14.5px}.dq-seg button span{font-size:11px;color:var(--g);line-height:1.25}
+.dq-seg button:hover{background:#F3F3F7}.dq-seg button.on{background:var(--ink);color:#fff}.dq-seg button.on span{color:#C4C4CD}.dq-seg button:focus-visible{outline:3px solid #188CE5;outline-offset:-3px}
+.dq-bx{display:flex;align-items:flex-end;gap:12px;margin-top:10px;padding:12px 14px;background:#F6F6FA;border:1px solid #DCDCE4}.dq-bx.cus{background:#fff;border:2px solid #188CE5}
+.dq-bx label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}.dq-bx label span{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--g)}
+.dq-bx input{width:100%;min-width:0;font:700 18px/1.2 inherit;font-family:inherit;font-variant-numeric:tabular-nums;padding:5px 2px;border:0;border-bottom:2px solid var(--ink);background:transparent;color:var(--ink)}.dq-bx input:focus{outline:none;border-bottom-color:#188CE5}
+.dq-bx i{font-style:normal;font-size:12.5px;color:var(--g);padding-bottom:9px;white-space:nowrap}.dq-bxh{font-size:12.5px;color:var(--g);margin:6px 0 0}
+.dq-tr button{position:relative;padding-left:38px!important;border-radius:22px;border-width:1px}.dq-tr button::before{content:'';position:absolute;left:13px;top:50%;width:14px;height:14px;margin-top:-9px;border:2px solid #9A9AA8;border-radius:50%;background:#fff}
+.dq-tr button.on{box-shadow:none;border-color:var(--ink);background:#F3F3F7}.dq-tr button.on::before{border-color:var(--ink);background:radial-gradient(circle,var(--ink) 0 4px,#fff 5px)}
 .dq-ms{display:flex;flex-direction:column;gap:5px}.dq-ms button{padding:7px 11px}.dq-edc .dq-in{margin-top:10px}.dq-edw{min-width:0}
 .dq-pvl{margin:0 0 8px;font-size:14px}.dq-mini{width:auto;min-width:260px}.dq-done-bar{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-top:14px;flex-wrap:wrap}.dq-done-bar .btn[disabled]{opacity:.4;cursor:not-allowed}
 @media screen and (max-width:900px){.dq-ed{grid-template-columns:1fr}}
@@ -860,7 +870,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   var m=/^#session-([1-6])$/.exec(location.hash);if(m&&m[1]!=="1")show(+m[1]);
 })();
 </script>
-<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796369000'></script><script src='steps.js?v=1796375000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796376000'></script><script src='lab.js?v=1796376000'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796424000'></script><script src='dup.js?v=1796373000'></script><script src='prep.js?v=1796369000'></script><script src='quality.js?v=1796369000'></script><script src='s2code.js?v=1796424000'></script><script>
+<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796369000'></script><script src='steps.js?v=1796375000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796376000'></script><script src='lab.js?v=1796376000'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796424000'></script><script src='dup.js?v=1796373000'></script><script src='prep.js?v=1796369000'></script><script src='quality.js?v=1796427000'></script><script src='s2code.js?v=1796424000'></script><script>
 /* Session 2 tools: one at a time. Opening a tool closes the other tools and their results, so the new one is not added below. */
 (function () {
   var box = document.querySelector('#sess2 .wsbtns'); if (!box) return;
@@ -874,7 +884,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
     });
   }, true);
 })();
-</script><script src='i18n.js?v=1796374000'></script><script>
+</script><script src='i18n.js?v=1796427000'></script><script>
 (function(){var f=document.getElementById('flow');if(!f)return;function set(n){[].forEach.call(f.children,function(li){var k=+li.dataset.f;li.className=k<n?'done':k===n?'now':''})}
 var out=document.getElementById('descout'),cat=document.getElementById('catout');function chk(){if((out&&!out.hidden)||(cat&&!cat.hidden))set(3);else set(2)}
 if(window.MutationObserver){var mo=new MutationObserver(chk);[out,cat].forEach(function(e){e&&mo.observe(e,{attributes:true,attributeFilter:['hidden']})})}

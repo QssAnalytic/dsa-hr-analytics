@@ -157,9 +157,23 @@
     W.innerHTML = h;
     if (openF) pvUpdate();
   }
-  function btns(list2, cur, act, why) {
-    return '<div class="pr-methods dq-ms">' + list2.map(function (m) { var w = why ? why(m[0]) : '';
+  function btns(list2, cur, act, why, cls) {
+    return '<div class="pr-methods dq-ms' + (cls ? ' ' + cls : '') + '"' + (cls ? ' role="radiogroup"' : '') + '>' + list2.map(function (m) { var w = why ? why(m[0]) : '';
       return '<button type="button" data-act="' + act + '" data-v="' + m[0] + '" class="' + (cur === m[0] ? 'on' : '') + (w ? ' off' : '') + '"' + (w ? ' disabled title="' + esc(m[1] + ': ' + w) + '"' : '') + ' aria-pressed="' + (cur === m[0]) + '"><b>' + m[1] + '</b><span>' + esc(w || m[2]) + '</span></button>'; }).join('') + '</div>';
+  }
+  // bounds: a segmented switch (not a list like the treatments) and the bound values themselves, always editable
+  function seg(list2, cur) {
+    return '<div class="dq-seg" role="radiogroup" aria-label="Bound rule">' + list2.map(function (m) {
+      return '<button type="button" data-act="r" data-v="' + m[0] + '" class="' + (cur === m[0] ? 'on' : '') + '" role="radio" aria-checked="' + (cur === m[0]) + '"><b>' + m[1] + '</b><span>' + esc(SHORT[m[0]] || m[2]) + '</span></button>'; }).join('') + '</div>';
+  }
+  var SHORT = { iqr: '1.5 × IQR', z: 'mean ± 3·std', pct: '1st … 99th', custom: 'type your own' };
+  function bVal(v) { return isFinite(v) ? String(r4(v)) : ''; }
+  function bHint(rule) { return rule === 'custom' ? 'Your own constant bounds. Leave one empty for no limit on that side.' : 'Calculated by the rule above. Type a number to set your own constant bound.'; }
+  function bBox(c, d) {
+    var a = numsOf(c), b = a.length >= 3 ? bounds(a, d) : { lo: NaN, hi: NaN }, cu = d.rule === 'custom';
+    return '<div class="dq-bx' + (cu ? ' cus' : '') + '"><label><span>Lower bound</span><input data-in="cl" data-bd="1" type="number" step="any" value="' + esc(cu ? d.cl : bVal(b.lo)) + '" placeholder="no limit"></label>' +
+      '<i aria-hidden="true">≤ kept ≤</i><label><span>Upper bound</span><input data-in="ch" data-bd="1" type="number" step="any" value="' + esc(cu ? d.ch : bVal(b.hi)) + '" placeholder="no limit"></label></div>' +
+      '<p class="dq-bxh">' + bHint(d.rule) + '</p>';
   }
   function editor(c) {
     var d = draft, h = '<div class="dq-ed">';
@@ -169,11 +183,11 @@
       if (c.type === 'date') h += '<p class="dq-tip" data-noi18n>' + bi('<b>Date column.</b> Rows in time order → <b>Interpolate</b> or <b>Forward fill</b>. No time order → <b>Median</b> date. If an empty date means something (no exit date = still employed), keep it empty.', '<b>Tarix sütunu.</b> Sətirlər zamana görə düzülübsə → <b>Interpolate</b> və ya <b>Forward fill</b>. Zaman sırası yoxdursa → <b>Median</b> tarix. Boş tarixin mənası varsa (çıxış tarixi yoxdur = hələ işləyir), boş saxlayın.') + '</p>';
       h += '</div><div class="dq-edc"><p class="dpk">PREVIEW</p><div id="dqpv"></div></div>';
     } else {
-      h += '<div class="dq-edc"><p class="dpk">BOUNDS · ' + esc(c.name) + '</p>' + btns(M.rule, d.rule, 'r');
+      h += '<div class="dq-edc"><p class="dpk">1 · BOUNDS · ' + esc(c.name) + '</p>' + seg(M.rule, d.rule);
       if (d.rule === 'pct') h += '<div class="dq-in"><label>Lower <input data-in="pl" type="number" min="0" max="50" step="0.5" value="' + esc(d.pl) + '"> pct</label><label>Upper <input data-in="ph" type="number" min="50" max="100" step="0.5" value="' + esc(d.ph) + '"> pct</label></div>';
-      if (d.rule === 'custom') h += '<div class="dq-in"><label>Min <input data-in="cl" type="number" step="any" value="' + esc(d.cl) + '" placeholder="none"></label><label>Max <input data-in="ch" type="number" step="any" value="' + esc(d.ch) + '" placeholder="none"></label></div>';
+      h += bBox(c, d);
       var lw = logWhy(c);
-      h += '<p class="dpk" style="margin-top:12px">TREATMENT</p>' + btns(M.out, d.m, 'm', function (m) { return m === 'log' ? lw : ''; }) + '</div>';
+      h += '<p class="dpk" style="margin-top:18px">2 · TREATMENT · what happens beyond the bounds</p>' + btns(M.out, d.m, 'm', function (m) { return m === 'log' ? lw : ''; }, 'dq-tr') + '</div>';
       h += '<div class="dq-edc dq-edw"><div id="dqpv"></div></div>';
     }
     h += '<div class="dq-edf"><p id="dqedmsg" class="err" role="alert"></p><button type="button" class="dqb ghost" data-act="cancel">Cancel</button><button type="button" class="btn" data-act="apply">Apply to ' + esc(c.name) + ' ✓</button></div></div>';
@@ -188,6 +202,8 @@
       return;
     }
     box.innerHTML = chart(c, draft);
+    if (draft.rule !== 'custom') { var a = numsOf(c); if (a.length >= 3) { var b = bounds(a, draft);
+      [['cl', b.lo], ['ch', b.hi]].forEach(function (x) { var el = document.querySelector('#dqwork input[data-in="' + x[0] + '"]'); if (el && document.activeElement !== el) el.value = bVal(x[1]); }); } }
   }
   // histogram with the bounds, the zones beyond them and what happens on each side
   function chart(c, p) {
@@ -337,7 +353,14 @@
       else if (a === 'complete') { if (window.HRSteps) HRSteps.check(mode === 'miss' ? 'impute' : 'outliers', Object.keys(plans[mode]), plans[mode], complete); else complete(); }
       else if (a === 'm') { draft.m = b.getAttribute('data-v'); work(); } else if (a === 'r') { draft.rule = b.getAttribute('data-v'); work(); }
     });
-    W.addEventListener('input', function (e) { var k = e.target.getAttribute('data-in'); if (!k) return; draft[k] = e.target.value; clearTimeout(tmr); tmr = setTimeout(pvUpdate, 250); });
+    W.addEventListener('input', function (e) { var k = e.target.getAttribute('data-in'); if (!k) return;
+      if (e.target.hasAttribute('data-bd') && draft.rule !== 'custom') {
+        draft.rule = 'custom'; W.querySelectorAll('input[data-bd]').forEach(function (el) { draft[el.getAttribute('data-in')] = el.value; });
+        W.querySelectorAll('.dq-seg button').forEach(function (x) { var on = x.getAttribute('data-v') === 'custom'; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+        var bx = W.querySelector('.dq-bx'); if (bx) bx.classList.add('cus'); var hn = W.querySelector('.dq-bxh'); if (hn) hn.textContent = bHint('custom');
+        var pc = W.querySelector('input[data-in="pl"]'); if (pc) pc.closest('.dq-in').remove();
+      }
+      draft[k] = e.target.value; clearTimeout(tmr); tmr = setTimeout(pvUpdate, 250); });
     $('dqout2').addEventListener('click', function (e) { var v = e.target.closest('[data-v]'); if (v && diff) { diff.view = v.getAttribute('data-v'); dataView(); return; }
       if (e.target.id === 'dqcsv') save('csv'); else if (e.target.id === 'dqxlsx') save('xlsx'); });
     var wait = setInterval(function () { if (site() && site().table) { clearInterval(wait); site().onData(function () { if (site().dsName() !== lastName) { $('dqout2').hidden = true; plans = { miss: {}, out: {} }; openF = null; } if (!$('dq2panel').hidden) build(); }); } }, 100);
