@@ -28,10 +28,37 @@
     return T.head.map(function (h, j) {
       var raw = T.rows.map(function (r) { return r[j]; }), m = 0, nn = 0, ok = 0, lv = {}, k = 0;
       raw.forEach(function (v) { if (miss(v)) { m++; return; } nn++; if (!isNaN(num(v))) ok++; var s = String(v).trim(); if (!(s in lv)) { lv[s] = 1; k++; } });
-      var numeric = nn > 0 && ok / nn >= 0.9, out = 0, b = null;
-      if (numeric && k > 10) { b = bounds(raw.map(num).filter(function (v) { return !isNaN(v); })); raw.forEach(function (v) { var x = num(v); if (!isNaN(x) && (x < b.lo || x > b.hi)) out++; }); }
-      return { name: h, j: j, numeric: numeric, k: k, missing: m, outliers: out, b: b };
+      var numeric = nn > 0 && ok / nn >= 0.9, c = { name: h, j: j, numeric: numeric, k: k, missing: m, n: raw.length, outliers: 0, iqr: 0, z: 0, mz: 0 };
+      if (numeric && k > 1) {
+        var a = raw.map(num).filter(function (v) { return !isNaN(v); }), s = a.slice().sort(function (x, y) { return x - y; });
+        var q1 = quant(s, 0.25), q3 = quant(s, 0.75), lo = q1 - 1.5 * (q3 - q1), hi = q3 + 1.5 * (q3 - q1), mean = 0; a.forEach(function (v) { mean += v; }); mean /= a.length;
+        var sd = 0; a.forEach(function (v) { sd += (v - mean) * (v - mean); }); sd = Math.sqrt(sd / (a.length - 1));
+        a.forEach(function (v) { if (v < lo || v > hi) c.iqr++; var z = Math.abs((v - mean) / sd); if (z > 3) c.z++; if (z > c.mz) c.mz = z; });
+        c.lo = lo; c.hi = hi; c.nn = a.length; c.outliers = detect === 'iqr' ? c.iqr : c.z; c.var = true;
+      }
+      return c;
     });
+  }
+  function report(cs) {
+    var B = $('dq2rep'), n = cs.length ? cs[0].n : 0, h = '';
+    var k = function (v, l) { return '<div><b>' + v + '</b><span>' + l + '</span></div>'; };
+    if (mode === 'miss') {
+      var tot = 0, wm = 0; cs.forEach(function (c) { tot += c.missing; if (c.missing) wm++; });
+      h += '<div class="dqsum">' + k(tot.toLocaleString('en-US'), 'missing values') + k(wm, 'columns with missing') + k((100 * tot / Math.max(1, n * cs.length)).toFixed(2) + '%', 'of all cells') + '</div>';
+      h += '<div class="sblg"><span><i class="sw sw-p"></i>Present</span><span><i class="sw sw-m"></i>Missing</span></div><div class="sbc">' +
+        cs.slice().sort(function (a, b) { return b.missing - a.missing; }).map(function (c) {
+          var pm = 100 * c.missing / Math.max(1, n);
+          return '<div class="sbr' + (c.missing ? '' : ' ok') + '"><span class="sbn" title="' + esc(c.name) + '">' + esc(c.name) + '</span><span class="sbv">' + (c.missing ? r4(pm).toFixed(1) + '% missing' : 'complete') + '</span>' +
+            '<div class="sbb" title="' + esc(c.name) + ': ' + c.missing + ' missing"><i class="pr" style="width:' + (100 - pm) + '%"></i>' + (c.missing ? '<i class="ms" style="width:' + Math.max(pm, 0.6) + '%"></i>' : '') + '</div></div>';
+        }).join('') + '</div>';
+    } else {
+      var f = cs.filter(function (c) { return c.var; });
+      h += '<div class="dqsum">' + k(f.length, 'numerical features') + k(f.filter(function (c) { return c.iqr; }).length, 'with IQR outliers') + k(f.filter(function (c) { return c.z; }).length, 'with z-score outliers') + '</div>';
+      h += '<div class="tw"><table class="ot"><thead><tr><th>Feature</th><th class="n">IQR method<span class="sub">below Q1 − 1.5·IQR or above Q3 + 1.5·IQR</span></th><th class="n">Z-score method<span class="sub">|z| &gt; 3</span></th></tr></thead><tbody>' +
+        f.map(function (c) { return '<tr><td>' + esc(c.name) + '</td><td class="n' + (c.iqr ? ' hit' : '') + '"><b>' + c.iqr + '</b><small>' + (100 * c.iqr / c.nn).toFixed(1) + '% · range ' + fmt(r4(c.lo)) + ' to ' + fmt(r4(c.hi)) + '</small></td>' +
+          '<td class="n' + (c.z ? ' hit' : '') + '"><b>' + c.z + '</b><small>' + (100 * c.z / c.nn).toFixed(1) + '% · max |z| ' + c.mz.toFixed(2) + '</small></td></tr>'; }).join('') + '</tbody></table></div>';
+    }
+    B.innerHTML = h;
   }
   function bounds(a) {
     var s = a.slice().sort(function (x, y) { return x - y; });
@@ -44,16 +71,19 @@
     var cs = cols(), box = $('dqlist2'), keep = {}, had = false;
     box.querySelectorAll('input').forEach(function (c) { had = true; if (c.checked) keep[c.value] = 1; });
     box.textContent = '';
-    var list = mode === 'miss' ? cs.filter(function (c) { return c.missing > 0; }) : cs.filter(function (c) { return c.outliers > 0; });
+    report(cs);
+    var list = mode === 'miss' ? cs : cs.filter(function (c) { return c.var; });
     list.forEach(function (c) {
-      var lab = document.createElement('label'); lab.className = 'chk';
-      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = c.name; cb.checked = had ? !!keep[c.name] : true;
+      var cnt = mode === 'miss' ? c.missing : c.outliers;
+      var lab = document.createElement('label'); lab.className = 'chk' + (cnt ? '' : ' z');
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = c.name; cb.checked = had ? !!keep[c.name] : cnt > 0 && (mode === 'miss' || c.k > 10); // ordinal scores (≤ 10 levels) are listed but not pre-selected
       var sp = document.createElement('span'); sp.textContent = c.name;
-      var em = document.createElement('em'); em.textContent = (mode === 'miss' ? c.missing : c.outliers) + (c.numeric ? '' : ' · cat');
+      var em = document.createElement('em'); em.textContent = cnt + (mode === 'miss' && !c.numeric ? ' · cat' : '');
       lab.appendChild(cb); lab.appendChild(sp); lab.appendChild(em); box.appendChild(lab);
     });
-    if (!list.length) box.innerHTML = '<p class="muted">' + (mode === 'miss' ? 'No missing values in this data. ✓' : 'No outliers found with this rule. ✓') + '</p>';
-    $('dqk2').textContent = mode === 'miss' ? '2 · FEATURES WITH MISSING VALUES' : '2 · FEATURES WITH OUTLIERS';
+    var any = list.some(function (c) { return mode === 'miss' ? c.missing : c.outliers; });
+    $('dqk2').textContent = (mode === 'miss' ? 'FEATURES · missing count' : 'NUMERICAL FEATURES · outlier count') + (any ? '' : ' · none found ✓');
+    $('dqk1').textContent = mode === 'miss' ? 'MISSING VALUE IMPUTATION · METHOD' : 'OUTLIER TREATMENT';
     var mb = $('dqmethods'); mb.textContent = '';
     M[mode].forEach(function (m) {
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-m', m[0]); b.className = meth[mode] === m[0] ? 'on' : ''; b.setAttribute('aria-pressed', meth[mode] === m[0]);
@@ -66,7 +96,7 @@
     $('dqds').textContent = site().dsName();
     count();
   }
-  function setMode(m) { mode = m; ['miss', 'out'].forEach(function (k) { var b = $('qm-' + k); b.classList.toggle('on', k === m); b.setAttribute('aria-pressed', k === m); }); $('dqlist2').textContent = ''; build(); }
+  function setMode(m) { mode = m; ['miss', 'out'].forEach(function (k) { var b = $('qm-' + k); b.classList.toggle('on', k === m); b.setAttribute('aria-selected', k === m); }); $('dqlist2').textContent = ''; build(); }
   function chosen() { return [].map.call($('dqlist2').querySelectorAll('input:checked'), function (c) { return c.value; }); }
   function count() { var n = chosen().length; $('dqcount2').textContent = n + (n === 1 ? ' feature selected' : ' features selected'); }
 
