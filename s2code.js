@@ -43,7 +43,20 @@
     if (!st.length) cells.push({ title: 'No steps yet', src: '# Complete a step in Find duplicates, Data quality or Encoding & scaling first.' });
     return { name: 'Data preparation', data: 'original', base: b, cells: cells };
   }
-  var TOOLS = { ciout: ciCells, dgout: dgCells, dupout: stepCells, dqout2: stepCells, prout: stepCells };
+  function dupCells() {
+    var F = window.HRDupFound; if (!F || F.removed) return stepCells();
+    var sub = F.cols ? 'subset=' + list(F.cols) : '';
+    return { name: 'Find duplicates', data: 'current', cells: [
+      { title: 'Count duplicates', src: '# ' + (F.cols ? 'same values in ' + F.cols.join(', ') : 'full row: every column the same') + '\ndup = df.duplicated(' + sub + ')  # True for the 2nd, 3rd … copy\nprint(dup.sum(), "duplicate rows")' },
+      { title: 'Show the duplicate groups', src: 'df[df.duplicated(' + (sub ? sub + ', ' : '') + 'keep=False)].sort_values(' + (F.cols ? list(F.cols) : 'list(df.columns)') + ')' },
+      { title: 'Remove duplicates (keep the first)', src: 'df = df.drop_duplicates(' + sub + ')\ndf.shape' }] };
+  }
+  function dqRepCells() {
+    return { name: 'Data quality report', data: 'current', cells: [
+      { title: 'Missing values per column', src: 'miss = df.isna().sum()\nprint(miss.sum(), "missing values ·", (miss > 0).sum(), "columns with missing ·", round(100 * miss.sum() / df.size, 2), "% of all cells")\nmiss[miss > 0].sort_values(ascending=False)' },
+      { title: 'Outliers per numerical feature (IQR and z-score)', src: 'num = df.select_dtypes("number").loc[:, lambda d: d.nunique() > 1]\nq1, q3 = num.quantile(0.25), num.quantile(0.75)\niqr = q3 - q1\nz = (num - num.mean()) / num.std()\npd.DataFrame({\n    "IQR outliers": ((num < q1 - 1.5 * iqr) | (num > q3 + 1.5 * iqr)).sum(),\n    "lower bound": q1 - 1.5 * iqr, "upper bound": q3 + 1.5 * iqr,\n    "z-score outliers (|z| > 3)": (z.abs() > 3).sum(), "max |z|": z.abs().max().round(2),\n})' }] };
+  }
+  var TOOLS = { ciout: ciCells, dgout: dgCells, dupout: dupCells, dq2rep: dqRepCells, dqout2: stepCells, prout: stepCells, steps: stepCells };
 
   // ---------- notebook / Lab / panel ----------
   function pack(id) {
@@ -84,12 +97,14 @@
     out.appendChild(d);
   }
   function mount() {
-    var mo = new MutationObserver(function () { Object.keys(TOOLS).forEach(row); });
-    Object.keys(TOOLS).forEach(function (id) { var n = $(id); if (n) mo.observe(n, { childList: true, attributes: true, attributeFilter: ['hidden'] }); });
+    var IDS = Object.keys(TOOLS).filter(function (k) { return k !== 'steps'; });
+    var mo = new MutationObserver(function () { IDS.forEach(row); });
+    IDS.forEach(function (id) { var n = $(id); if (n) mo.observe(n, { childList: true, attributes: true, attributeFilter: ['hidden'] }); });
     document.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-s2]'); if (b) { var out = b.closest('#ciout,#dgout,#dupout,#dqout2,#prout'); if (out) act(out.id, b.getAttribute('data-s2'), b); return; }
+      var b = e.target.closest('[data-s2]'); if (b) { var out = b.closest('#ciout,#dgout,#dupout,#dq2rep,#dqout2,#prout'); if (out) act(out.id, b.getAttribute('data-s2'), b); return; }
       var c = e.target.closest('.s2cells [data-copy]'); if (c) { var cs = c.closest('.s2cells')._cells; try { navigator.clipboard.writeText(cs[+c.getAttribute('data-copy')].src); c.textContent = 'Copied ✓'; } catch (x) { c.textContent = 'Select and copy'; } }
     });
   }
+  window.S2Code = { lab: function (id) { act(id, 'lab'); }, notebook: function (id) { act(id, 'nb'); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();

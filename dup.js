@@ -50,6 +50,7 @@
     var dg = order.filter(function (k) { return groups[k].length > 1; }).map(function (k) { return groups[k]; });
     var extra = dg.reduce(function (s, g) { return s + g.length - 1; }, 0);
     found = { idx: idx, groups: dg, extra: extra, n: T.rows.length, cols: mode === 'col' ? idx.map(function (j) { return T.head[j]; }) : null };
+    window.HRDupFound = { cols: found.cols, extra: found.extra, removed: false };
     cleaned = null;
     render();
   }
@@ -95,6 +96,7 @@
     var rows = T.rows.filter(function (r, i) { return !drop[i]; });
     var base = T.name.replace(/\.(csv|xlsx|tsv|txt)$/i, '');
     cleaned = { head: T.head, rows: rows, name: base + '_no_duplicates' };
+    if (window.HRDupFound) window.HRDupFound.removed = true;
     var removed = T.rows.length - rows.length;
     var py = 'df = df.drop_duplicates(' + (F.cols ? 'subset=' + JSON.stringify(F.cols) : '') + ')';
     site().replace([T.head].concat(rows), cleaned.name + '.csv', { tool: 'Duplicates', label: 'Duplicates · ' + removed + ' rows removed' + (F.cols ? ' (by ' + F.cols.join(', ') + ')' : ' (full row)'), features: F.cols || [], py: [py] });
