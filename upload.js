@@ -67,15 +67,23 @@
   function readXlsx(buf) {
     var files = unzip(buf), sheets = Object.keys(files).filter(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); }).sort(function (a, b) { return parseInt(a.match(/\d+/)[0]) - parseInt(b.match(/\d+/)[0]); });
     if (!sheets.length) throw new Error("no worksheet found");
-    return Promise.all([entryText(files["xl/sharedStrings.xml"]), entryText(files[sheets[0]])]).then(function (t) {
-      var P = new DOMParser(), shared = [];
+    return Promise.all([entryText(files["xl/sharedStrings.xml"]), entryText(files[sheets[0]]), entryText(files["xl/styles.xml"])]).then(function (t) {
+      var P = new DOMParser(), shared = [], dateXf = {};
+      // Excel keeps dates as day numbers (45674 = 2025-01-16) with a date number format; find those formats in styles.xml
+      if (t[2]) { var st = P.parseFromString(t[2], "application/xml"), custom = {}, nf = st.getElementsByTagName("numFmt");
+        for (var q = 0; q < nf.length; q++) custom[nf[q].getAttribute("numFmtId")] = nf[q].getAttribute("formatCode") || "";
+        var cx = st.getElementsByTagName("cellXfs")[0], xf = cx ? cx.getElementsByTagName("xf") : [];
+        for (var q2 = 0; q2 < xf.length; q2++) { var id = +xf[q2].getAttribute("numFmtId"), code = custom[id];
+          var isD = (id >= 14 && id <= 22) || (id >= 45 && id <= 47) || (code != null && /[dmyh]/i.test(code.replace(/\[[^\]]*\]|"[^"]*"|\\./g, "")) && !/^(general|0|#)/i.test(code));
+          if (isD) dateXf[q2] = id >= 18 && id <= 21 || /h/i.test(code || "") ? "t" : "d"; } }
+      function xdate(n, kind) { var ms = Math.round((n - 25569) * 86400000), d = new Date(ms).toISOString(); return kind === "t" || n % 1 ? d.slice(0, 10) + (n % 1 ? " " + d.slice(11, 16) : "") : d.slice(0, 10); }
       if (t[0]) { var sd = P.parseFromString(t[0], "application/xml"), si = sd.getElementsByTagName("si");
         for (var i = 0; i < si.length; i++) { var ts = si[i].getElementsByTagName("t"), s = ""; for (var j = 0; j < ts.length; j++) s += ts[j].textContent; shared.push(s); } }
       var doc = P.parseFromString(t[1], "application/xml"), rws = doc.getElementsByTagName("row"), out = [];
       for (var r = 0; r < rws.length; r++) { var cells = rws[r].getElementsByTagName("c"), row = [];
         for (var c = 0; c < cells.length; c++) { var cel = cells[c], ty = cel.getAttribute("t"), ix = colIdx(cel.getAttribute("r")), v = cel.getElementsByTagName("v")[0], val = "";
           if (ty === "s") val = v ? shared[+v.textContent] : ""; else if (ty === "inlineStr") { var it = cel.getElementsByTagName("t"); val = it.length ? it[0].textContent : ""; }
-          else if (ty === "str" || ty === "e") val = v ? v.textContent : ""; else if (ty === "b") val = v ? (v.textContent === "1" ? "TRUE" : "FALSE") : ""; else val = v ? Number(v.textContent) : "";
+          else if (ty === "str" || ty === "e") val = v ? v.textContent : ""; else if (ty === "b") val = v ? (v.textContent === "1" ? "TRUE" : "FALSE") : ""; else { val = v ? Number(v.textContent) : ""; var sx = cel.getAttribute("s"); if (val !== "" && sx != null && dateXf[sx] && isFinite(val)) val = xdate(val, dateXf[sx]); }
           if (ix < 0) ix = row.length; while (row.length < ix) row.push(""); row[ix] = val; }
         out.push(row); }
       return out;

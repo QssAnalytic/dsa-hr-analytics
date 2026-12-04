@@ -22,7 +22,8 @@
     if ((m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(s)) && +m[2] <= 12 && +m[1] <= 31) return Date.UTC(+m[3], m[2] - 1, +m[1]);
     return NaN;
   }
-  function iso(ms) { return new Date(ms).toISOString().slice(0, 10); }
+  var withTime = false; // set per column: keep the time when the column has one
+  function iso(ms) { var s = new Date(Math.round(ms / 60000) * 60000).toISOString(); return withTime ? s.slice(0, 10) + ' ' + s.slice(11, 16) : s.slice(0, 10); }
   function quant(s, p) { var i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); }
 
   var diff = null, mode = 'miss', meth = { miss: 'median', out: 'cap' }, detect = 'iqr', lastName = '';
@@ -149,6 +150,7 @@
         if (m === 'drop') { idx.forEach(function (i) { drop[i] = 1; }); info.push({ name: nm, n: idx.length, what: bi('rows dropped', 'sətir silindi') }); return; }
         var fill, xs = raw.filter(function (v) { return !miss(v); }), ty = c.type;
         if (!ok4(m, ty)) { info.push({ name: nm, n: 0, what: bi('skipped: ' + m + ' is not valid for ' + TYPE_NAME[ty] + ' data', 'ötürüldü: ' + m + ' ' + TYPE_NAME[ty] + ' data üçün keçərli deyil'), skip: true }); return; }
+        withTime = ty === 'date' && xs.some(function (v) { return /\d:\d/.test(String(v)); });
         var val = ty === 'date' ? dt : num, out = ty === 'date' ? iso : function (x) { return x; };
         if (m === 'ffill' || m === 'bfill' || m === 'interp') {
           var prev = [], next = [], last = -1; raw.forEach(function (v, i) { if (!miss(v)) last = i; prev[i] = last; });
