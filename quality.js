@@ -142,6 +142,53 @@
     });
     var tip = $('dqtip'); tip.hidden = !(mode === 'miss' && ts.indexOf('date') >= 0);
     $('dqconst').hidden = !(mode === 'miss' && meth.miss === 'constant');
+    preview();
+  }
+  // ---------- outlier preview: where the bounds are and what happens on each side ----------
+  var pvCol = null;
+  function preview() {
+    var box = $('dqprev'); if (!box) return;
+    var names = mode === 'out' ? chosen() : [];
+    if (!names.length) { box.hidden = true; return; }
+    if (names.indexOf(pvCol) < 0) pvCol = names[0];
+    var T = site().table(), j = T.head.indexOf(pvCol), a = T.rows.map(function (r) { return num(r[j]); }).filter(function (v) { return !isNaN(v); });
+    if (a.length < 3) { box.hidden = true; return; }
+    var s = a.slice().sort(function (x, y) { return x - y; }), b = bounds(a), mn = s[0], mx = s[s.length - 1], med = quant(s, 0.5);
+    var mean = 0; a.forEach(function (v) { mean += v; }); mean /= a.length; var sd = 0; a.forEach(function (v) { sd += (v - mean) * (v - mean); }); sd = Math.sqrt(sd / (a.length - 1));
+    var nLo = a.filter(function (v) { return v < b.lo; }).length, nHi = a.filter(function (v) { return v > b.hi; }).length, m = meth.out;
+    // axis: the data range, widened a little so a bound just outside it is still visible
+    var span = (mx - mn) || 1, x0 = mn - span * 0.04, x1 = mx + span * 0.04;
+    var inLo = isFinite(b.lo) && b.lo > x0, inHi = isFinite(b.hi) && b.hi < x1;
+    var W = 1000, H = 250, L = 20, Rr = 20, top = 56, base = 186, X = function (v) { return L + (Math.min(Math.max(v, x0), x1) - x0) / (x1 - x0) * (W - L - Rr); };
+    var nb = 40, bw = (mx - mn) / nb || 1, cnt = [], i; for (i = 0; i < nb; i++) cnt.push({ lo: 0, mid: 0, hi: 0 });
+    a.forEach(function (v) { var k = Math.min(nb - 1, Math.floor((v - mn) / bw)); cnt[k][v < b.lo ? 'lo' : v > b.hi ? 'hi' : 'mid']++; });
+    var cmax = 1; cnt.forEach(function (c) { cmax = Math.max(cmax, c.lo + c.mid + c.hi); });
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="' + esc(pvCol) + ': ' + nLo + ' values below ' + fmt(r4(b.lo)) + ', ' + nHi + ' above ' + fmt(r4(b.hi)) + '">';
+    if (inLo) svg += '<rect x="' + L + '" y="' + (top - 8) + '" width="' + (X(b.lo) - L) + '" height="' + (base - top + 8) + '" fill="#FDECEC"/>';
+    if (inHi) svg += '<rect x="' + X(b.hi) + '" y="' + (top - 8) + '" width="' + (W - Rr - X(b.hi)) + '" height="' + (base - top + 8) + '" fill="#FDECEC"/>';
+    cnt.forEach(function (c, k) { var xa = X(mn + k * bw) + 1, w = Math.max(1, X(mn + (k + 1) * bw) - X(mn + k * bw) - 2), y = base;
+      [['mid', '#2E2E38', 0.75], ['lo', '#E0362C', 1], ['hi', '#E0362C', 1]].forEach(function (p) { var hgt = c[p[0]] / cmax * (base - top); if (!hgt) return; y -= hgt; svg += '<rect x="' + xa.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + hgt.toFixed(1) + '" fill="' + p[1] + '" fill-opacity="' + p[2] + '"/>'; }); });
+    svg += '<line x1="' + L + '" y1="' + base + '" x2="' + (W - Rr) + '" y2="' + base + '" stroke="#2E2E38" stroke-width="1.5"/>';
+    svg += '<text x="' + L + '" y="' + (base + 20) + '" font-size="13" fill="#747480">min ' + fmt(r4(mn)) + '</text><text x="' + (W - Rr) + '" y="' + (base + 20) + '" font-size="13" fill="#747480" text-anchor="end">max ' + fmt(r4(mx)) + '</text>';
+    // reference marks of the rule: mean ± 3·std for z-score, Q1 / Q3 for IQR, median otherwise
+    var refs = detect === 'z' ? [[mean, 'mean']] : detect === 'iqr' ? [[quant(s, 0.25), 'Q1'], [quant(s, 0.75), 'Q3']] : [[med, 'median']];
+    refs.forEach(function (rf) { svg += '<line x1="' + X(rf[0]) + '" y1="' + (base - 4) + '" x2="' + X(rf[0]) + '" y2="' + (base + 6) + '" stroke="#188CE5" stroke-width="2"/><text x="' + X(rf[0]) + '" y="' + (base + 38) + '" font-size="12.5" fill="#188CE5" text-anchor="middle">' + rf[1] + ' ' + fmt(r4(rf[0])) + '</text>'; });
+    var tag = { iqr: ['Q1 − 1.5·IQR', 'Q3 + 1.5·IQR'], z: ['−3σ', '+3σ'], pct: [ord(pin('dqpl', 1)) + ' pct', ord(pin('dqph', 99)) + ' pct'], custom: ['min', 'max'] }[detect];
+    [[b.lo, inLo, tag[0], 'start'], [b.hi, inHi, tag[1], 'end']].forEach(function (q, k) {
+      if (!isFinite(q[0])) return; var xx = X(q[0]), anc = xx < 180 ? 'start' : xx > W - 180 ? 'end' : 'middle';
+      svg += '<line x1="' + xx + '" y1="' + (top - 14) + '" x2="' + xx + '" y2="' + base + '" stroke="#B0241B" stroke-width="2.5" stroke-dasharray="6 4"' + (q[1] ? '' : ' opacity=".35"') + '/>';
+      svg += '<text x="' + xx + '" y="' + (top - 40) + '" font-size="13" fill="#B0241B" text-anchor="' + anc + '">' + q[2] + (q[1] ? '' : ' · outside the data') + '</text><text x="' + xx + '" y="' + (top - 21) + '" font-size="17" font-weight="700" fill="#B0241B" text-anchor="' + anc + '">' + fmt(r4(q[0])) + '</text>';
+    });
+    svg += '</svg>';
+    var act = function (n, side) {
+      if (!n) return bi('no values ' + side, 'heç bir dəyər yoxdur');
+      var bnd = side === 'below' ? b.lo : b.hi;
+      return '<b>' + n + '</b> ' + (m === 'cap' ? bi('values → set to ', 'dəyər → ') + '<b>' + fmt(r4(bnd)) + '</b>' : m === 'remove' ? bi('rows removed', 'sətir silinir') : m === 'median' ? bi('values → median ', 'dəyər → median ') + '<b>' + fmt(r4(med)) + '</b>' : bi('values; log changes the whole column', 'dəyər; log bütün sütunu dəyişir'));
+    };
+    var h = '<div class="dq-pvh"><p class="dpk">' + bi('PREVIEW', 'ÖNİZLƏMƏ') + ' · ' + esc(pvCol) + '</p>' + (names.length > 1 ? '<div class="dq-pvt">' + names.map(function (n) { return '<button type="button" data-pv="' + esc(n) + '"' + (n === pvCol ? ' class="on"' : '') + '>' + esc(n) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+    h += svg + '<div class="dq-pvk" data-noi18n><div><span>' + bi('Below', 'Aşağı') + ' ' + (isFinite(b.lo) ? fmt(r4(b.lo)) : '—') + '</span><p>' + act(nLo, 'below') + '</p></div><div><span>' + bi('Kept', 'Qalır') + ' ' + (isFinite(b.lo) ? fmt(r4(b.lo)) : '−∞') + ' … ' + (isFinite(b.hi) ? fmt(r4(b.hi)) : '∞') + '</span><p><b>' + (a.length - nLo - nHi) + '</b> ' + bi('values unchanged', 'dəyər dəyişmir') + '</p></div><div><span>' + bi('Above', 'Yuxarı') + ' ' + (isFinite(b.hi) ? fmt(r4(b.hi)) : '—') + '</span><p>' + act(nHi, 'above') + '</p></div></div>';
+    if (detect === 'z') h += '<p class="dqfoot">z = (x − mean) / std · mean = ' + fmt(r4(mean)) + ', std = ' + fmt(r4(sd)) + ' → −3σ = ' + fmt(r4(b.lo)) + ', +3σ = ' + fmt(r4(b.hi)) + '</p>';
+    box.innerHTML = h; box.hidden = false;
   }
   function count() { var n = chosen().length; $('dqcount2').textContent = n + (n === 1 ? ' feature selected' : ' features selected'); }
 
@@ -259,13 +306,14 @@
     });
     $('qm-miss').addEventListener('click', function () { setMode('miss'); });
     $('qm-out').addEventListener('click', function () { setMode('out'); });
-    $('dd-iqr').addEventListener('click', function () { detect = 'iqr'; $('dqlist2').textContent = ''; build(); });
-    $('dd-z').addEventListener('click', function () { detect = 'z'; $('dqlist2').textContent = ''; build(); });
-    $('dd-pct').addEventListener('click', function () { detect = 'pct'; $('dqlist2').textContent = ''; build(); });
-    $('dd-custom').addEventListener('click', function () { detect = 'custom'; $('dqlist2').textContent = ''; build(); });
-    ['dqpl', 'dqph', 'dqcl', 'dqch'].forEach(function (id) { $(id).addEventListener('change', function () { $('dqlist2').textContent = ''; build(); }); });
+    $('dd-iqr').addEventListener('click', function () { detect = 'iqr'; build(); });
+    $('dd-z').addEventListener('click', function () { detect = 'z'; build(); });
+    $('dd-pct').addEventListener('click', function () { detect = 'pct'; build(); });
+    $('dd-custom').addEventListener('click', function () { detect = 'custom'; build(); });
+    var tmr; ['dqpl', 'dqph', 'dqcl', 'dqch'].forEach(function (id) { $(id).addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(build, 350); }); });
     $('dqmethods').addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (!b) return; meth[mode] = b.getAttribute('data-m'); build(); });
     $('dqlist2').addEventListener('change', function () { count(); methods(); });
+    $('dqprev').addEventListener('click', function (e) { var b = e.target.closest('[data-pv]'); if (b) { pvCol = b.getAttribute('data-pv'); preview(); } });
     $('dqall2').addEventListener('click', function () { $('dqlist2').querySelectorAll('input').forEach(function (c) { c.checked = true; }); count(); methods(); });
     $('dqnone2').addEventListener('click', function () { $('dqlist2').querySelectorAll('input').forEach(function (c) { c.checked = false; }); count(); methods(); });
     $('dqgo').addEventListener('click', apply);
