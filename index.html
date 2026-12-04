@@ -640,6 +640,8 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 .dq-ms{display:flex;flex-direction:column;gap:5px}.dq-ms button{padding:7px 11px}.dq-edc .dq-in{margin-top:10px}.dq-edw{min-width:0}
 .dq-pvl{margin:0 0 8px;font-size:14px}.dq-mini{width:auto;min-width:260px}.dq-done-bar{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-top:14px;flex-wrap:wrap}.dq-done-bar .btn[disabled]{opacity:.4;cursor:not-allowed}
 @media screen and (max-width:900px){.dq-ed{grid-template-columns:1fr}}
+#sess2 .dsbox .lnk{color:var(--lg);text-align:left;padding:0;width:max-content}#sess2 .wsrow{grid-template-columns:300px 1fr}#sess2 .wsbtns{grid-column:1/-1;flex-wrap:wrap}
+#sess2 .wsbtns .btn[aria-expanded=true]{background:#fff;color:var(--ink);box-shadow:inset 0 -5px 0 var(--y)}
 .dq-rng{font-size:12px;color:var(--g);white-space:normal!important}
 .dg-h{font-size:18px;font-weight:800;margin:22px 0 6px}.dg-h small{font-weight:500;font-size:13px;color:var(--g);margin-left:8px}
 .dg-note{font-size:13px;color:#4A4A56;margin:0 0 8px;line-height:1.5}
@@ -851,7 +853,21 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   var m=/^#session-([1-6])$/.exec(location.hash);if(m&&m[1]!=="1")show(+m[1]);
 })();
 </script>
-<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1795731672'></script><script src='hero.js?v=1796343000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1795731672'></script><script src='lab.js?v=1795731672'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796341000'></script><script src='dup.js?v=1796343000'></script><script src='prep.js?v=1796344000'></script><script src='quality.js?v=1796366000'></script><script src='regex.js?v=1796349000'></script><script src='i18n.js?v=1796360000'></script><script>
+<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1795731672'></script><script src='hero.js?v=1796343000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1795731672'></script><script src='lab.js?v=1795731672'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796341000'></script><script src='dup.js?v=1796343000'></script><script src='prep.js?v=1796344000'></script><script src='quality.js?v=1796366000'></script><script src='regex.js?v=1796349000'></script><script>
+/* Session 2 tools: one at a time. Opening a tool closes the other tools and their results, so the new one is not added below. */
+(function () {
+  var box = document.querySelector('#sess2 .wsbtns'); if (!box) return;
+  var OUT = { cipanel: 'ciout', dgpanel: 'dgout', duppanel: 'dupout', dq2panel: 'dqout2', prpanel: 'prout', rxpanel: 'rxout' };
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('button[aria-controls]'); if (!b) return;
+    var me = document.getElementById(b.getAttribute('aria-controls')); if (!me || !me.hidden) return; // closing: nothing else to do
+    box.querySelectorAll('button[aria-controls]').forEach(function (o) {
+      if (o === b) return; var id = o.getAttribute('aria-controls'), p = document.getElementById(id), r = document.getElementById(OUT[id]);
+      if (p) p.hidden = true; if (r) r.hidden = true; o.setAttribute('aria-expanded', 'false');
+    });
+  }, true);
+})();
+</script><script src='i18n.js?v=1796360000'></script><script>
 (function(){var f=document.getElementById('flow');if(!f)return;function set(n){[].forEach.call(f.children,function(li){var k=+li.dataset.f;li.className=k<n?'done':k===n?'now':''})}
 var out=document.getElementById('descout'),cat=document.getElementById('catout');function chk(){if((out&&!out.hidden)||(cat&&!cat.hidden))set(3);else set(2)}
 if(window.MutationObserver){var mo=new MutationObserver(chk);[out,cat].forEach(function(e){e&&mo.observe(e,{attributes:true,attributeFilter:['hidden']})})}
