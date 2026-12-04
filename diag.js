@@ -210,7 +210,7 @@
       var L = level(r), pos = Math.max(0.02, L.pos) * 100, inside = pos > 24, th = r.kind === 'chi' ? ['0.10', '0.15'] : ['0.30', '0.70'];
       var lab = effName(r) + ' = ' + f(r.effect, 2);
       h += '<tr' + (r.p < 0.05 ? '' : ' class="off"') + ' title="p ' + (r.p < 0.001 ? '< 0.001' : '= ' + f(r.p, 3)) + '"><td class="dg-f">' + esc(r.name) + '</td><td class="dg-tn">' + r.test + '</td>' +
-        (r.kind === 'anova' ? '<td class="dg-sc dg-an">F = ' + f(r.F, 2) + '</td>' :
+        (r.kind === 'anova' ? '<td class="dg-sc dg-an"></td>' :
         '<td class="dg-sc"><div class="dg-trk"><i style="width:' + pos.toFixed(1) + '%;background:' + L.col + '">' + (inside ? '<b>' + lab + '</b>' : '') + '</i>' +
         (inside ? '' : '<b class="out" style="left:calc(' + pos.toFixed(1) + '% + 8px)">' + lab + '</b>') +
         '<em class="tk' + (pos > 33.4 ? ' in' : '') + '" style="left:33.33%">' + th[0] + '</em><em class="tk' + (pos > 66.7 ? ' in' : '') + '" style="left:66.67%">' + th[1] + '</em></div></td>') +
@@ -272,17 +272,52 @@
     var mix = function (i) { return Math.round(b[i] + (c[i] - b[i]) * a); };
     return 'rgb(' + mix(0) + ',' + mix(1) + ',' + mix(2) + ')';
   }
+  // all features: the right measure for each pair type — r (num × num), η (num × cat), Cramér's V (cat × cat)
+  function assoc(a, b) {
+    if (a.type === 'num' && b.type === 'num') { var p = pairs(a, b); return p.x.length < 4 ? null : { v: pearsonR(p.x, p.y), m: 'r', name: 'Pearson r' }; }
+    if (a.type === 'num' || b.type === 'num') { var t = a.type === 'num' ? testNumCat(a, b) : testNumCat(b, a); return t ? { v: t.effect, m: 'η', name: 'η (correlation ratio)' } : null; }
+    var c = testCatCat(a, b); return c ? { v: c.V, m: 'V', name: "Cramér's V" } : null;
+  }
+  function mixed(T, names) {
+    var cs = names.map(col).filter(Boolean);
+    if (T && cs.indexOf(T) < 0) cs.unshift(T);
+    if (cs.length < 2) return '<p class="muted">Select at least two features.</p>';
+    var M = cs.map(function () { return []; });
+    for (var i = 0; i < cs.length; i++) for (var j = i; j < cs.length; j++) M[i][j] = M[j][i] = i === j ? { v: 1, m: '', name: '' } : assoc(cs[i], cs[j]);
+    var nn = cs.filter(function (c) { return c.type === 'num'; }).length;
+    var h = '<p class="cik">ASSOCIATION MATRIX · ALL FEATURES · ' + nn + ' NUMERICAL + ' + (cs.length - nn) + ' CATEGORICAL</p>' + segs();
+    h += '<p class="dg-mxk" data-noi18n><span><b>r</b> Pearson r · num × num · −1 … +1</span><span><b>η</b> correlation ratio · num × cat · 0 … 1</span><span><b>V</b> Cramér\'s V · cat × cat · 0 … 1</span></p>';
+    var big = cs.length > 14;
+    h += '<div class="dg-cmw"><table class="dg-cm dg-mx' + (big ? ' sm' : '') + '"><colgroup><col class="rh">' + cs.map(function () { return '<col>'; }).join('') + '</colgroup><thead><tr><th></th>' + cs.map(function (c) { return '<th title="' + esc(c.name) + ' (' + (c.type === 'num' ? 'numerical' : 'categorical') + ')">' + esc(c.name).replace(/([a-z])([A-Z])/g, '$1<wbr>$2') + '<em>' + (c.type === 'num' ? 'num' : 'cat') + '</em></th>'; }).join('') + '</tr></thead><tbody>';
+    cs.forEach(function (c, i) {
+      h += '<tr><th title="' + esc(c.name) + '">' + esc(c.name) + ' <em>' + (c.type === 'num' ? 'num' : 'cat') + '</em></th>' + M[i].map(function (x, j) {
+        if (!x) return '<td title="not enough data">–</td>';
+        var dark = Math.abs(x.v) > 0.55;
+        return '<td style="background:' + heat(x.v) + ';color:' + (dark ? '#fff' : '#2E2E38') + '" title="' + esc(c.name) + ' × ' + esc(cs[j].name) + (x.name ? ' · ' + x.name : '') + ': ' + f(x.v, 3) + '">' + (i === j ? '1' : f(x.v, 2) + '<sup>' + x.m + '</sup>') + '</td>';
+      }).join('') + '</tr>';
+    });
+    h += '</tbody></table></div>';
+    h += '<div class="dg-leg" aria-hidden="true"><span>−1</span><i></i><span>0</span><i class="p"></i><span>+1</span></div>';
+    h += '<p class="dg-note" data-noi18n>' + bi('Only r has a sign (direction). η and V go from 0 (no association) to 1 (perfect); they show strength, not direction. Use them to spot features that carry the same information.',
+      'Yalnız r-in işarəsi (istiqaməti) var. η və V 0-dan (əlaqə yoxdur) 1-ə (tam əlaqə) qədərdir: istiqaməti yox, gücü göstərir. Eyni məlumatı daşıyan feature-ləri tapmaq üçün istifadə edin.') + '</p>';
+    return h;
+  }
+  function segs() {
+    return '<div class="dg-seg" role="group" aria-label="Method">' + [['pearson', 'Pearson'], ['spearman', 'Spearman'], ['mixed', "All features · r / η / Cramér's V"]].map(function (m) {
+      return '<button type="button" data-cm="' + m[0] + '" aria-pressed="' + (cmMethod === m[0]) + '" class="' + (cmMethod === m[0] ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div>';
+  }
   function matrix(T, names) {
+    if (cmMethod === 'mixed') return mixed(T, names);
     var cs = names.map(col).filter(function (c) { return c && c.type === 'num'; });
     if (T && T.type === 'num' && cs.indexOf(T) < 0) cs.unshift(T);
-    if (cs.length < 2) return '<p class="muted">' + 'The correlation matrix needs at least two numerical features.' + '</p>';
+    if (cs.length < 2) return segs() + '<p class="muted">' + 'The correlation matrix needs at least two numerical features.' + '</p>';
     var M = cs.map(function () { return []; });
     for (var i = 0; i < cs.length; i++) for (var j = i; j < cs.length; j++) {
       var r = 1; if (i !== j) { var p = pairs(cs[i], cs[j]); r = cmMethod === 'pearson' ? pearsonR(p.x, p.y) : pearsonR(ranks(p.x), ranks(p.y)); }
       M[i][j] = M[j][i] = r;
     }
     var h = '<p class="cik">CORRELATION MATRIX · ' + (cmMethod === 'pearson' ? 'PEARSON' : 'SPEARMAN') + ' · ' + cs.length + ' NUMERICAL FEATURES</p>';
-    h += '<div class="dg-seg" role="group" aria-label="Method"><button type="button" data-cm="pearson" aria-pressed="' + (cmMethod === 'pearson') + '" class="' + (cmMethod === 'pearson' ? 'on' : '') + '">Pearson</button><button type="button" data-cm="spearman" aria-pressed="' + (cmMethod === 'spearman') + '" class="' + (cmMethod === 'spearman' ? 'on' : '') + '">Spearman</button></div>';
+    h += segs();
     var big = cs.length > 14;
     h += '<div class="dg-cmw"><table class="dg-cm' + (big ? ' sm' : '') + '"><colgroup><col class="rh">' + cs.map(function () { return '<col>'; }).join('') + '</colgroup><thead><tr><th></th>' + cs.map(function (c) { return '<th title="' + esc(c.name) + '">' + esc(c.name).replace(/([a-z])([A-Z])/g, '$1<wbr>$2') + '</th>'; }).join('') + '</tr></thead><tbody>';
     cs.forEach(function (c, i) {
