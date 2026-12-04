@@ -25,7 +25,7 @@
   function iso(ms) { return new Date(ms).toISOString().slice(0, 10); }
   function quant(s, p) { var i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); }
 
-  var mode = 'miss', meth = { miss: 'median', out: 'cap' }, detect = 'iqr', lastName = '';
+  var diff = null, mode = 'miss', meth = { miss: 'median', out: 'cap' }, detect = 'iqr', lastName = '';
   var M = {
     miss: [['mean', 'Mean', 'average · numbers, dates'], ['median', 'Median', 'middle value · numbers, dates · robust to outliers'], ['mode', 'Mode (most frequent)', 'any type'],
       ['constant', 'Constant value', 'a value you type, e.g. 0, Unknown, 2025-01-01'], ['ffill', 'Forward fill', 'previous row’s value · time-ordered data'],
@@ -190,6 +190,10 @@
     var base = T.name.replace(/\.(csv|xlsx|tsv|txt)$/i, '').replace(/_clean$/, '');
     lastName = base + '_clean.csv';
     site().replace([head].concat(keepRows), lastName);
+    // what changed: every treated cell (old → new) and every removed row, kept for the data view
+    var js = names.map(function (nm) { return byName[nm] && byName[nm].j; }).filter(function (j) { return j != null; }), ch = {};
+    T.rows.forEach(function (r, i) { js.forEach(function (j) { if (!drop[i] && String(r[j] == null ? '' : r[j]) !== String(rows[i][j] == null ? '' : rows[i][j])) { (ch[i] = ch[i] || {})[j] = 1; } }); });
+    diff = { head: head, js: js, old: T.rows, neu: rows, drop: drop, ch: ch, view: 'changed' };
     render(info, T.rows.length, keepRows.length);
   }
 
@@ -199,12 +203,33 @@
       '<div><b>' + info.filter(function (x) { return !x.skip; }).length + '</b><span data-noi18n>' + bi('features treated', 'emal olunan sütun') + '</span></div><div><b>' + info.reduce(function (s, x) { return s + (x.skip ? 0 : x.n); }, 0).toLocaleString('en-US') + '</b><span data-noi18n>' + bi(mode === 'miss' ? 'missing values handled' : 'outliers handled', mode === 'miss' ? 'çatışmayan dəyər emal olundu' : 'outlier emal olundu') + '</span></div></div>';
     h += '<div class="citw"><table class="citbl dup-t"><thead><tr><th>Feature</th><th>' + (mode === 'miss' ? 'Missing' : 'Outliers') + '</th><th>Result</th>' + (mode === 'out' ? '<th>Detection</th>' : '') + '</tr></thead><tbody>' +
       info.map(function (x) { return '<tr' + (x.skip ? ' class="dup"' : '') + '><td><b>' + esc(x.name) + '</b></td><td>' + x.n.toLocaleString('en-US') + '</td><td data-noi18n>' + x.what + '</td>' + (mode === 'out' ? '<td data-noi18n class="dq-rng">' + (x.rng || '') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>';
+    h += '<div class="dq-dv"><div class="dq-dvh"><p class="cik">' + bi('DATA AFTER TREATMENT', 'EMALDAN SONRA DATA') + '</p><div class="dup-mode dq-dvt"><button type="button" data-v="changed" class="on">' + bi('Changed rows', 'Dəyişən sətirlər') + '</button><button type="button" data-v="all">' + bi('All rows', 'Bütün sətirlər') + '</button></div></div>' +
+      '<p class="dq-lg" data-noi18n><span class="dq-c">' + bi('old', 'köhnə') + ' → <b>' + bi('new', 'yeni') + '</b></span> ' + bi('changed value', 'dəyişən dəyər') + ' &nbsp; <span class="dq-d">' + bi('removed row', 'silinən sətir') + '</span></p><div id="dqdv"></div></div>';
     h += '<p class="dup-done" data-noi18n>✓ ' + bi('All sessions now use the cleaned data.', 'Bütün sessiyalar indi təmizlənmiş datadan istifadə edir.') + '</p>';
     h += '<div class="dup-act"><button id="dqcsv" type="button" class="btn">Save data · CSV</button><button id="dqxlsx" type="button" class="btn ghostb">Save data · Excel</button></div>';
-    var out = $('dqout2'); out.innerHTML = h; out.hidden = false; out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var out = $('dqout2'); out.innerHTML = h; out.hidden = false; dataView(); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
     build();
   }
 
+  function dataView() {
+    var D = diff, box = $('dqdv'); if (!D || !box) return;
+    var cell = function (v) { return v == null || /^\s*$/.test(String(v)) || miss(v) ? '<i class="dq-na">NaN</i>' : (isNaN(num(v)) ? esc(v) : fmt(num(v))); };
+    var idx = []; D.old.forEach(function (r, i) { if (D.view === 'all' || D.ch[i] || D.drop[i]) idx.push(i); });
+    var LIM = 500, shown = idx.slice(0, LIM);
+    // treated columns first, then the rest of the data
+    var cols = D.js.concat(D.head.map(function (_, j) { return j; }).filter(function (j) { return D.js.indexOf(j) < 0; }));
+    var h = '<div class="dq-tw"><table class="ot dq-t"><thead><tr><th class="n">Row</th>' + cols.map(function (j) { return '<th' + (D.js.indexOf(j) >= 0 ? ' class="dq-tc"' : '') + '>' + esc(D.head[j]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      shown.map(function (i) {
+        var dr = D.drop[i];
+        return '<tr' + (dr ? ' class="dq-dr"' : '') + '><td class="n">' + (i + 1) + (dr ? ' <em>removed</em>' : '') + '</td>' + cols.map(function (j) {
+          return D.ch[i] && D.ch[i][j] ? '<td class="dq-ch">' + cell(D.old[i][j]) + ' → <b>' + cell(D.neu[i][j]) + '</b></td>' : '<td>' + cell(D.old[i][j]) + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+    var nch = Object.keys(D.ch).length, nd = Object.keys(D.drop).length;
+    h += '<p class="dqfoot">' + nch.toLocaleString('en-US') + ' rows changed' + (nd ? ', ' + nd.toLocaleString('en-US') + ' removed' : '') + (idx.length > LIM ? ' · first ' + LIM + ' of ' + idx.length.toLocaleString('en-US') + ' shown; Save data has every row' : '') + '.</p>';
+    box.innerHTML = h;
+    document.querySelectorAll('.dq-dvt button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === D.view); });
+  }
   function save(kind) {
     var T = site().table(), blob, name = T.name.replace(/\.(csv|xlsx|tsv|txt)$/i, '');
     if (kind === 'csv') {
@@ -230,7 +255,7 @@
     $('dqall2').addEventListener('click', function () { $('dqlist2').querySelectorAll('input').forEach(function (c) { c.checked = true; }); count(); methods(); });
     $('dqnone2').addEventListener('click', function () { $('dqlist2').querySelectorAll('input').forEach(function (c) { c.checked = false; }); count(); methods(); });
     $('dqgo').addEventListener('click', apply);
-    $('dqout2').addEventListener('click', function (e) { if (e.target.id === 'dqcsv') save('csv'); else if (e.target.id === 'dqxlsx') save('xlsx'); });
+    $('dqout2').addEventListener('click', function (e) { var v = e.target.closest('[data-v]'); if (v && diff) { diff.view = v.getAttribute('data-v'); dataView(); return; } if (e.target.id === 'dqcsv') save('csv'); else if (e.target.id === 'dqxlsx') save('xlsx'); });
     var wait = setInterval(function () { if (site() && site().table) { clearInterval(wait); site().onData(function () { if (site().dsName() !== lastName) $('dqout2').hidden = true; if (!$('dq2panel').hidden) { $('dqlist2').textContent = ''; build(); } }); } }, 100);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
