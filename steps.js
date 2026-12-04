@@ -3,8 +3,9 @@
      restore the exact data of that step.
    · One Save data (CSV / Excel); the Excel file gets a second sheet "Steps". "Python code" shows the same steps in pandas.
    · Before a step, order warnings (e.g. scaling a feature that still has missing values) — warnings only, the user decides.
-   · Unsaved steps: loading another file asks first (Save CSV / Save Excel / Don't save / Cancel); closing the tab shows the
-     browser's "Leave site?" box; a working copy is kept in this browser (IndexedDB) and offered back on the next visit. */
+   · Data tabs: every new file (or the sample) opens in its own tab with its own steps, like browser tabs; + adds data,
+     × closes a tab (asks first if it has unsaved steps). Closing the page with unsaved steps shows the browser's "Leave site?"
+     box; all tabs are kept in this browser (IndexedDB) and offered back on the next visit. */
 (function () {
   'use strict';
   function $(id) { return document.getElementById(id); }
@@ -13,12 +14,16 @@
   function miss(v) { return v == null || /^\s*$|^(na|nan|null|none|n\/a)$/i.test(String(v).trim()); }
   function num(v) { var n = Number(String(v).trim()); return miss(v) || !isFinite(n) ? NaN : n; }
 
-  var base = null, steps = [], saved = 0, inReplace = false, restoring = false, offer = null, bypass = false, origReplace = null;
+  // one tab per data set: { base, steps, saved }; the active tab's fields are mirrored in base / steps / saved
+  var tabs = [], ai = -1, base = null, steps = [], saved = 0, inReplace = false, restoring = false, offer = null, bypass = false, origReplace = null, seq = 1;
+  function pull() { var t = tabs[ai]; base = t ? t.base : null; steps = t ? t.steps : []; saved = t ? t.saved : 0; }
+  function push() { var t = tabs[ai]; if (t) { t.base = base; t.steps = steps; t.saved = saved; } }
 
   // ---------- browser storage (IndexedDB): the working copy survives a closed tab ----------
   var DB = 'dsa-lab-steps', ST = 'work';
   function idb(cb) { try { var r = indexedDB.open(DB, 1); r.onupgradeneeded = function () { r.result.createObjectStore(ST); }; r.onsuccess = function () { cb(r.result); }; r.onerror = function () { cb(null); }; } catch (e) { cb(null); } }
-  function persist() { idb(function (db) { if (!db) return; try { var tx = db.transaction(ST, 'readwrite'); if (steps.length) tx.objectStore(ST).put({ base: base, steps: steps, saved: saved, at: Date.now() }, 'cur'); else tx.objectStore(ST).delete('cur'); } catch (e) { /* storage full or off */ } }); }
+  function persist() { push(); var keep = tabs.filter(function (x) { return x.steps.length || tabs.length > 1; });
+    idb(function (db) { if (!db) return; try { var tx = db.transaction(ST, 'readwrite'); if (keep.length && tabs.some(function (x) { return x.steps.length; })) tx.objectStore(ST).put({ tabs: tabs, ai: ai, at: Date.now() }, 'cur'); else tx.objectStore(ST).delete('cur'); } catch (e) { /* storage full or off */ } }); }
   function readStore(cb) { idb(function (db) { if (!db) return cb(null); try { var q = db.transaction(ST).objectStore(ST).get('cur'); q.onsuccess = function () { cb(q.result || null); }; q.onerror = function () { cb(null); }; } catch (e) { cb(null); } }); }
 
   function snap(name) { var T = site().table(); return { head: T.head.slice(), rows: T.rows.map(function (r) { return r.slice(); }), name: name || T.name }; }
@@ -34,13 +39,17 @@
       inReplace = true; try { origReplace(rows, name); } finally { inReplace = false; }
       meta = meta || {};
       steps.push({ tool: meta.tool || 'Change', label: meta.label || name, features: meta.features || [], py: meta.py || [], head: rows[0].slice(), rows: rows.slice(1).map(function (r) { return r.slice(); }), name: name, at: Date.now() });
-      offer = null; persist(); draw();
+      offer = null; push(); persist(); draw();
     };
     S.onData(function () {
       if (inReplace || restoring) return;
-      base = snap(); steps = []; saved = 0; draw(); // a new file or the sample: a fresh history (the stored copy stays until a new step replaces it)
+      var s = snap(); push();
+      // the same file again in a tab that has no changes yet: reuse that tab; otherwise a new tab
+      var same = tabs.map(function (x, i) { return i; }).filter(function (i) { return tabs[i].base.name === s.name && !tabs[i].steps.length; })[0];
+      if (same != null) { ai = same; tabs[ai].base = s; } else { tabs.push({ id: seq++, base: s, steps: [], saved: 0 }); ai = tabs.length - 1; }
+      pull(); persist(); draw();
     });
-    base = snap();
+    tabs = [{ id: seq++, base: snap(), steps: [], saved: 0 }]; ai = 0; pull();
   }
 
   // ---------- order warnings ----------
@@ -79,7 +88,7 @@
     else download(new Blob([window.HRPdfZip.xlsx(c.head, c.rows, sheets())], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name + '.xlsx');
     markSaved();
   }
-  function markSaved() { saved = steps.length; persist(); draw(); }
+  function markSaved() { saved = steps.length; push(); persist(); draw(); }
   function python() {
     var src = base.name.replace(/ \(sample\)$/, '');
     var L = ['# Data steps from the Statistics Lab · ' + new Date().toLocaleDateString(), 'import pandas as pd', 'import numpy as np', '',
@@ -91,17 +100,38 @@
 
   // ---------- back / undo ----------
   function backTo(k) {
-    var go = function () { steps = steps.slice(0, k); if (saved > k) saved = k; load(cur()); persist(); draw(); };
+    var go = function () { steps = steps.slice(0, k); if (saved > k) saved = k; push(); load(cur()); persist(); draw(); };
     if (k >= steps.length) return;
     modal(k ? 'Back to step ' + k + '?' : 'Back to the original data?', '<p>' + (steps.length - k === 1 ? 'Step ' + steps.length + ' will be removed' : 'Steps ' + (k + 1) + '–' + steps.length + ' will be removed') + ' and the data goes back to <b>' + esc(k ? steps[k - 1].label : base.name) + '</b> (' + (k ? steps[k - 1].rows.length : base.rows.length).toLocaleString('en-US') + ' × ' + (k ? steps[k - 1].head : base.head).length + ').</p>',
       [['Go back', 'btn', go], ['Cancel', 'dqb ghost', null]]);
   }
 
+  // ---------- data tabs ----------
+  function tabName(x) { return x.base.name.replace(/ \(sample\)$/, '').replace(/\.(csv|xlsx|tsv|txt)$/i, ''); }
+  function switchTo(i) { if (i === ai || !tabs[i]) return; push(); ai = i; pull(); load(cur()); persist(); draw(); }
+  function closeTab(i) {
+    var x = tabs[i]; if (!x || tabs.length < 2) return;
+    var go = function () { push(); tabs.splice(i, 1); if (ai > i || ai === tabs.length) ai = Math.max(0, ai - 1); else if (ai === i) ai = Math.min(i, tabs.length - 1); pull(); load(cur()); persist(); draw(); };
+    var un = x.steps.length - x.saved;
+    if (!un) return go();
+    if (i !== ai) switchTo(i);
+    modal('Close ' + tabName(x) + '?', '<p>This data has <b>' + un + '</b> unsaved ' + (un === 1 ? 'step' : 'steps') + '. Closing the tab removes them.</p>',
+      [['Save CSV, then close', 'btn', function () { save('csv'); go(); }], ['Save Excel, then close', 'btn ghostb', function () { save('xlsx'); go(); }], ['Close without saving', 'dqb ghost', go], ['Cancel', 'dqb ghost', null]]);
+  }
+  function drawTabs() {
+    var B = $('datatabs'); if (!B) return;
+    B.innerHTML = tabs.map(function (x, i) { var un = x.steps.length - x.saved;
+      return '<div class="dtab' + (i === ai ? ' on' : '') + '" role="tab" aria-selected="' + (i === ai) + '"><button type="button" class="dtn" data-st="tab" data-i="' + i + '" title="' + esc(x.base.name) + '">' + (un ? '<i class="dtu" title="unsaved steps"></i>' : '') + esc(tabName(x)) + '<em>' + x.base.rows.length.toLocaleString('en-US') + ' × ' + x.base.head.length + (x.steps.length ? ' · ' + x.steps.length + (x.steps.length === 1 ? ' step' : ' steps') : '') + '</em></button>' +
+        (tabs.length > 1 ? '<button type="button" class="dtx" data-st="tabx" data-i="' + i + '" aria-label="Close ' + esc(tabName(x)) + '" title="Close">×</button>' : '') + '</div>'; }).join('') +
+      '<button type="button" class="dtadd" data-st="tabadd" title="Open another data set in a new tab" aria-label="Add data">+</button>';
+  }
+
   // ---------- the bar ----------
   function draw() {
-    var B = $('stepsbar'); if (!B || !base) return;
+    drawTabs(); var B = $('stepsbar'); if (!B || !base) return; var m2 = $('s2msg'); if (m2 && /HR sample/.test(m2.textContent) && !/sample/i.test(base.name)) m2.textContent = '';
     var h = '';
-    if (offer && !steps.length) h += '<div class="st-offer"><p><b>Continue where you left off?</b> ' + esc(offer.steps[offer.steps.length - 1].name.replace(/\.(csv|xlsx)$/i, '')) + ' · ' + offer.steps.length + (offer.steps.length === 1 ? ' step' : ' steps') + ' · ' + new Date(offer.at).toLocaleString() + (offer.steps.length > offer.saved ? ' · not saved' : '') + '</p><button type="button" class="btn" data-st="cont">Continue</button><button type="button" class="dqb ghost" data-st="fresh">Start fresh</button></div>';
+    if (offer && !steps.length && tabs.length < 2) { var on = offer.tabs.length, ns = offer.tabs.reduce(function (a, x) { return a + x.steps.length; }, 0);
+      h += '<div class="st-offer"><p><b>Continue where you left off?</b> ' + offer.tabs.map(function (x) { return esc(tabName(x)); }).join(', ') + ' · ' + on + (on === 1 ? ' data set' : ' data sets') + ', ' + ns + (ns === 1 ? ' step' : ' steps') + ' · ' + new Date(offer.at).toLocaleString() + '</p><button type="button" class="btn" data-st="cont">Continue</button><button type="button" class="dqb ghost" data-st="fresh">Start fresh</button></div>'; }
     h += '<div class="st-head"><p class="dsk">DATA STEPS</p>' + (steps.length ? (unsaved() ? '<span class="st-un">● ' + unsaved() + ' unsaved ' + (unsaved() === 1 ? 'step' : 'steps') + '</span>' : '<span class="st-ok">✓ saved</span>') : '<span class="muted">No changes yet. Each Complete in Find duplicates, Data quality or Encoding &amp; scaling adds a step here.</span>') + '</div>';
     h += '<ol class="st-list"><li class="' + (steps.length ? '' : 'on') + '"><b>0</b><span>Original · ' + esc(base.name.replace(/ \(sample\)$/, '')) + '</span><em>' + base.rows.length.toLocaleString('en-US') + ' × ' + base.head.length + '</em>' + (steps.length ? '<button type="button" data-st="back" data-k="0" title="Back to the original data">↺</button>' : '') + '</li>' +
       steps.map(function (s, i) { var last = i === steps.length - 1; return '<li class="' + (last ? 'on' : '') + (i >= saved ? ' un' : '') + '"><b>' + (i + 1) + '</b><span>' + esc(s.label) + '</span><em>' + s.rows.length.toLocaleString('en-US') + ' × ' + s.head.length + '</em>' + (last ? '' : '<button type="button" data-st="back" data-k="' + (i + 1) + '" title="Back to this step">↺</button>') + '</li>'; }).join('') + '</ol>';
@@ -118,20 +148,11 @@
     M.onkeydown = function (e) { if (e.key === 'Escape') M.hidden = true; };
   }
 
-  // ---------- ask before a new file replaces unsaved steps ----------
-  function guard(go) {
-    if (bypass || !unsaved()) return false;
-    modal('Save your changes first?', '<p>You have <b>' + unsaved() + '</b> unsaved ' + (unsaved() === 1 ? 'step' : 'steps') + ' (' + steps.slice(saved).map(function (s) { return esc(s.tool); }).join(', ') + '). Loading new data replaces them.</p>',
-      [['Save CSV, then load', 'btn', function () { save('csv'); run(go); }], ['Save Excel, then load', 'btn ghostb', function () { save('xlsx'); run(go); }], ["Don't save, load", 'dqb ghost', function () { run(go); }], ['Cancel', 'dqb ghost', null]]);
-    return true;
-  }
-  function run(go) { bypass = true; try { go(); } finally { bypass = false; } }
-
   function mount() {
     var wait = setInterval(function () {
       if (!(site() && site().replace && site().table && window.HRPdfZip)) return; clearInterval(wait);
       hook(); draw();
-      readStore(function (o) { if (o && o.steps && o.steps.length && !steps.length) { offer = o; draw(); } });
+      readStore(function (o) { if (o && o.tabs && o.tabs.length && !steps.length && tabs.length < 2) { offer = o; draw(); } });
     }, 100);
     document.addEventListener('click', function (e) {
       var b = e.target.closest('[data-st]'); if (b) { var a = b.getAttribute('data-st');
@@ -139,24 +160,15 @@
         else if (a === 'py') { var P = $('stpy'), o = P.hidden; P.hidden = !o; b.setAttribute('aria-expanded', o); if (o) P.innerHTML = '<div class="st-pyh"><button type="button" class="dqb ghost" data-st="pycopy">Copy</button><button type="button" class="dqb ghost" data-st="pydl">Download .py</button></div><pre><code>' + esc(python()) + '</code></pre>'; }
         else if (a === 'pycopy') { try { navigator.clipboard.writeText(python()); b.textContent = 'Copied ✓'; } catch (x) { /* no clipboard */ } }
         else if (a === 'pydl') download(new Blob([python()], { type: 'text/x-python' }), fileBase() + '_steps.py');
-        else if (a === 'cont' && offer) { base = offer.base; steps = offer.steps; saved = offer.saved; offer = null; load(cur()); draw(); }
+        else if (a === 'cont' && offer) { tabs = offer.tabs; tabs.forEach(function (x) { x.id = seq++; }); ai = Math.min(offer.ai || 0, tabs.length - 1); offer = null; pull(); load(cur()); draw(); }
+        else if (a === 'tab') switchTo(+b.getAttribute('data-i')); else if (a === 'tabx') closeTab(+b.getAttribute('data-i'));
+        else if (a === 'tabadd') { var fi = $('s2file') || $('upfile'); if (fi) fi.click(); }
         else if (a === 'fresh') { offer = null; persist(); draw(); }
         return; }
       // any tool's own Save data button also counts as saved
       if (e.target.closest('#dqcsv,#dqxlsx,#prcsv,#prxlsx,#dupcsv,#dupxlsx,#fmcsv,#fmxlsx')) setTimeout(markSaved, 0);
-      // the sample-data buttons load new data
-      var s = e.target.closest('#b-sample'); if (s && guard(function () { s.click(); })) { e.preventDefault(); e.stopImmediatePropagation(); }
     }, true);
-    document.addEventListener('change', function (e) {
-      var inp = e.target; if (inp.id !== 'upfile' || !inp.files || !inp.files[0]) return;
-      var f = inp.files[0];
-      if (guard(function () { var dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); })) { e.stopImmediatePropagation(); }
-    }, true);
-    document.addEventListener('drop', function (e) {
-      if (!e.target.closest('#updrop')) return; var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return;
-      if (guard(function () { var inp = $('upfile'), dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); })) { e.preventDefault(); e.stopImmediatePropagation(); }
-    }, true);
-    window.addEventListener('beforeunload', function (e) { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
+    window.addEventListener('beforeunload', function (e) { push(); if (tabs.some(function (x) { return x.steps.length > x.saved; })) { e.preventDefault(); e.returnValue = ''; } });
   }
   window.HRSteps = { check: check, sheets: sheets, steps: function () { return steps; }, base: function () { return base; }, python: python };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
