@@ -618,7 +618,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 .rx-custom #rxpat{flex:1;min-width:200px;font-family:'JetBrains Mono',ui-monospace,monospace}
 .rx-t mark{background:#FFE45C;padding:0 1px;white-space:pre}.rx-t tr.rx-no td{color:#9A98A8}.rx-t td,.rx-t th{white-space:normal!important;text-align:left!important;width:50%}
 @media screen and (max-width:900px){.rx-cases{grid-template-columns:1fr}}
-.dq2{grid-template-columns:1fr 1fr}.dq2top{grid-column:1/-1;background:#fff;padding:18px 20px 22px}.dq2top .dqtabs{margin-top:4px}
+.dq2{grid-template-columns:1fr}.dq2top{grid-column:1/-1;background:#fff;padding:18px 20px 22px}.dq2top .dqtabs{margin-top:4px}
 .dq2list{max-height:430px;overflow:auto}.dq2list label.z em{color:var(--g)}.dq2list label:not(.z) em{color:#B0241B;font-weight:700}
 .pr-methods button.off,.pr-methods button:disabled{opacity:.45;cursor:not-allowed;background:#F0F0F5;border-style:dashed}.pr-methods button:disabled span{color:#B0241B}
 .dq-tip{margin:10px 0 0;padding:10px 12px;background:#fff;border-left:4px solid var(--y);font-size:13.5px;line-height:1.45}
@@ -632,6 +632,14 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 .dq-pvt{display:flex;gap:6px;flex-wrap:wrap}.dq-pvt button{border:1.5px solid #C9C9D3;background:#fff;font:inherit;font-size:12.5px;padding:4px 10px;cursor:pointer}.dq-pvt button.on{border-color:var(--ink);background:var(--ink);color:#fff}
 .dq-pvk{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:6px}.dq-pvk div{padding:10px 12px;background:#F6F6FA}.dq-pvk div:first-child,.dq-pvk div:last-child{background:#FDECEC}
 .dq-pvk>div>span{display:block;font-size:12px;font-weight:700;color:var(--g);text-transform:uppercase;letter-spacing:.04em}.dq-pvk div:first-child>span,.dq-pvk div:last-child>span{color:#B0241B}.dq-pvk p{margin:4px 0 0;font-size:14px}
+.dq2work{background:#fff;padding:16px 20px}.dq2ds{margin:0 0 10px}
+.dqw td{vertical-align:middle}.dqw td.dq-act{text-align:right;white-space:nowrap}.dqw tr.dq-zero td{color:var(--g)}.dqw tr.dq-done td{background:#F1FAF4}.dqw tr.dq-open td{background:#FFFBCC}
+.dqb{border:2px solid var(--ink);background:var(--y);color:var(--ink);font:700 13px/1 inherit;font-family:inherit;padding:8px 12px;cursor:pointer}.dqb.ghost{background:#fff}
+.dqx{border:0;background:none;font-size:20px;line-height:1;color:#B0241B;cursor:pointer;padding:2px 6px}.dq-ok{color:#1E8E3E;font-weight:800}.dq-plan{font-size:13.5px}
+.dqw tr.dq-edrow td{background:#F6F6FA;padding:16px}.dq-ed{display:grid;grid-template-columns:minmax(300px,1fr) 1.6fr;gap:18px}.dq-edf{grid-column:1/-1;display:flex;gap:10px;align-items:center;justify-content:flex-end}.dq-edf .err{margin-right:auto}
+.dq-ms{display:flex;flex-direction:column;gap:5px}.dq-ms button{padding:7px 11px}.dq-edc .dq-in{margin-top:10px}.dq-edw{min-width:0}
+.dq-pvl{margin:0 0 8px;font-size:14px}.dq-mini{width:auto;min-width:260px}.dq-done-bar{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-top:14px;flex-wrap:wrap}.dq-done-bar .btn[disabled]{opacity:.4;cursor:not-allowed}
+@media screen and (max-width:900px){.dq-ed{grid-template-columns:1fr}}
 .dq-rng{font-size:12px;color:var(--g);white-space:normal!important}
 .dg-h{font-size:18px;font-weight:800;margin:22px 0 6px}.dg-h small{font-weight:500;font-size:13px;color:var(--g);margin-left:8px}
 .dg-note{font-size:13px;color:#4A4A56;margin:0 0 8px;line-height:1.5}
@@ -783,18 +791,8 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 <div id='dq2panel' class='dp dq2' hidden>
 <div class='dq2top'><p class='dpk'>DATA QUALITY</p><div class='dqtabs' role='tablist'><button id='qm-miss' type='button' role='tab' class='dqt on' aria-selected='true'>Missing values</button><button id='qm-out' type='button' role='tab' class='dqt' aria-selected='false'>Outliers</button></div>
 <div id='dq2rep'></div></div>
-<div class='dpcol'><div class='dph'><p id='dqk1' class='dpk'>MISSING VALUE IMPUTATION · METHOD</p></div>
-<div id='dqdetect' hidden><p class='dpk'>DETECTION</p><div class='dup-mode dq-rules'><button id='dd-iqr' type='button' class='on'><b>IQR rule</b><span>Q1 − 1.5·IQR … Q3 + 1.5·IQR</span></button><button id='dd-z' type='button'><b>Z-score</b><span>mean ± 3·std</span></button><button id='dd-pct' type='button'><b>Percentile</b><span>e.g. 1st … 99th</span></button><button id='dd-custom' type='button'><b>Custom</b><span>your min / max</span></button></div>
-<div id='dqpct' class='dq-in' hidden><label>Lower <input id='dqpl' type='number' min='0' max='50' step='0.5' value='1'> th</label><label>Upper <input id='dqph' type='number' min='50' max='100' step='0.5' value='99'> th percentile</label></div>
-<div id='dqcust' class='dq-in' hidden><label>Min <input id='dqcl' type='number' step='any' placeholder='none'></label><label>Max <input id='dqch' type='number' step='any' placeholder='none'></label></div><p class='dpk' style='margin-top:12px'>TREATMENT</p></div>
-<div id='dqmethods' class='pr-methods'></div>
-<p id='dqtip' class='dq-tip' hidden data-noi18n><span class='ci-en'><b>Date column selected.</b> Rows ordered in time (daily sales, logs) → <b>Interpolate</b> or <b>Forward fill</b>. No time order (hire date, birth date) → <b>Median</b> date. If the empty date has a meaning (no exit date = still employed) → keep it empty or use a <b>Constant</b>; do not guess.</span><span class='ci-az'><b>Tarix sütunu seçilib.</b> Sətirlər zamana görə düzülübsə (gündəlik satış, log) → <b>Interpolate</b> və ya <b>Forward fill</b>. Zaman sırası yoxdursa (işə qəbul, doğum tarixi) → <b>Median</b> tarix. Boş tarixin mənası varsa (çıxış tarixi yoxdur = hələ işləyir) → boş saxlayın və ya <b>Constant</b>; təxmin etməyin.</span></p>
-<label id='dqconst' class='cilv' hidden><input id='dqconstv' type='text' placeholder='0 or Unknown' aria-label='Constant value' style='width:220px;font-size:20px'></label>
-<p class='muted cilvh'>Data: <b id='dqds'>–</b></p></div>
-<div class='dpcol'><div class='dph'><p id='dqk2' class='dpk'>FEATURES</p><div class='dpa'><button id='dqall2' type='button' class='lnk'>Select all</button><button id='dqnone2' type='button' class='lnk'>Clear</button></div></div>
-<div id='dqlist2' class='chks dq2list'></div></div>
-<div id='dqprev' class='dq-prev' hidden aria-live='polite'></div>
-<div class='dpfoot'><p id='dqcount2' class='muted'></p><p id='dqmsg2' class='err' role='alert'></p><button id='dqgo' type='button' class='btn' style='margin-left:auto'>Impute missing values →</button></div>
+<div class='dq2work'><p class='muted dq2ds'>Data: <b id='dqds'>–</b></p><div id='dqwork'></div></div>
+
 </div>
 <div id='dqout2' class='ciout' hidden aria-live='polite'></div>
 <div id='rxpanel' class='dp rxpanel' hidden>
@@ -853,7 +851,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   var m=/^#session-([1-6])$/.exec(location.hash);if(m&&m[1]!=="1")show(+m[1]);
 })();
 </script>
-<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1795731672'></script><script src='hero.js?v=1796343000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1795731672'></script><script src='lab.js?v=1795731672'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796341000'></script><script src='dup.js?v=1796343000'></script><script src='prep.js?v=1796344000'></script><script src='quality.js?v=1796364000'></script><script src='regex.js?v=1796349000'></script><script src='i18n.js?v=1796360000'></script><script>
+<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1795731672'></script><script src='hero.js?v=1796343000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1795731672'></script><script src='lab.js?v=1795731672'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796341000'></script><script src='dup.js?v=1796343000'></script><script src='prep.js?v=1796344000'></script><script src='quality.js?v=1796366000'></script><script src='regex.js?v=1796349000'></script><script src='i18n.js?v=1796360000'></script><script>
 (function(){var f=document.getElementById('flow');if(!f)return;function set(n){[].forEach.call(f.children,function(li){var k=+li.dataset.f;li.className=k<n?'done':k===n?'now':''})}
 var out=document.getElementById('descout'),cat=document.getElementById('catout');function chk(){if((out&&!out.hidden)||(cat&&!cat.hidden))set(3);else set(2)}
 if(window.MutationObserver){var mo=new MutationObserver(chk);[out,cat].forEach(function(e){e&&mo.observe(e,{attributes:true,attributeFilter:['hidden']})})}
