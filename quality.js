@@ -71,9 +71,6 @@
     } else {
       var f = cs.filter(function (c) { return c.var; });
       h += '<div class="dqsum">' + k(f.length, 'numerical features') + k(f.filter(function (c) { return c.iqr; }).length, 'with IQR outliers') + k(f.filter(function (c) { return c.z; }).length, 'with z-score outliers') + '</div>';
-      h += '<div class="tw"><table class="ot"><thead><tr><th>Feature</th><th class="n">IQR method<span class="sub">below Q1 − 1.5·IQR or above Q3 + 1.5·IQR</span></th><th class="n">Z-score method<span class="sub">|z| &gt; 3</span></th></tr></thead><tbody>' +
-        f.map(function (c) { return '<tr><td>' + esc(c.name) + '</td><td class="n' + (c.iqr ? ' hit' : '') + '"><b>' + c.iqr + '</b><small>' + (100 * c.iqr / c.nn).toFixed(1) + '% · range ' + fmt(r4(c.lo)) + ' to ' + fmt(r4(c.hi)) + '</small></td>' +
-          '<td class="n' + (c.z ? ' hit' : '') + '"><b>' + c.z + '</b><small>' + (100 * c.z / c.nn).toFixed(1) + '% · max |z| ' + c.mz.toFixed(2) + '</small></td></tr>'; }).join('') + '</tbody></table></div>';
     }
     B.innerHTML = h;
   }
@@ -141,13 +138,13 @@
     return L.map(function (c, i) { return [c, i]; }).sort(function (x, y) { return (y[0][k] > 0) - (x[0][k] > 0) || (x[0][k] > 0 ? y[0][k] - x[0][k] : 0) || x[1] - y[1]; }).map(function (x) { return x[0]; }); }
   function work() {
     var W = $('dqwork'), P = plans[mode], n = Object.keys(P).length;
-    var h = '<div class="tw"><table class="ot dqw"><thead><tr><th>Feature</th><th>Type</th><th class="n">' + (mode === 'miss' ? 'Missing' : 'IQR outliers') + '</th>' + (mode === 'out' ? '<th class="n">Z-score outliers</th>' : '') + '<th>Plan</th><th></th></tr></thead><tbody>';
+    var h = '<div class="tw"><table class="ot dqw"><thead><tr><th>Feature</th><th>Type</th><th class="n">' + (mode === 'miss' ? 'Missing' : 'IQR outliers<span class="sub">below Q1 − 1.5·IQR or above Q3 + 1.5·IQR</span>') + '</th>' + (mode === 'out' ? '<th class="n">Z-score outliers<span class="sub">|z| &gt; 3</span></th>' : '') + '<th>Plan</th><th></th></tr></thead><tbody>';
     list().forEach(function (c) {
       var cnt = mode === 'miss' ? c.missing : c.iqr, p = P[c.name], open = openF === c.name;
       var btn = p ? '<button type="button" class="dqb ghost" data-act="open" data-f="' + esc(c.name) + '">Edit</button> <button type="button" class="dqx" data-act="unplan" data-f="' + esc(c.name) + '" title="Remove this plan" aria-label="Remove the plan for ' + esc(c.name) + '">×</button>'
         : (mode === 'miss' && !cnt ? '<span class="muted">complete</span>' : '<button type="button" class="dqb" data-act="open" data-f="' + esc(c.name) + '">' + (mode === 'miss' ? 'Impute missing' : 'Treat outliers') + '</button>');
-      h += '<tr class="' + (p ? 'dq-done' : '') + (open ? ' dq-open' : '') + (cnt ? '' : ' dq-zero') + '"><td><b>' + esc(c.name) + '</b></td><td class="muted">' + TYPE_NAME[c.type] + '</td><td class="n' + (cnt ? ' hit' : '') + '"><b>' + cnt + '</b></td>' +
-        (mode === 'out' ? '<td class="n' + (c.z ? ' hit' : '') + '"><b>' + c.z + '</b></td>' : '') +
+      h += '<tr class="' + (p ? 'dq-done' : '') + (open ? ' dq-open' : '') + (cnt ? '' : ' dq-zero') + '"><td><b>' + esc(c.name) + '</b></td><td class="muted">' + TYPE_NAME[c.type] + '</td><td class="n' + (cnt ? ' hit' : '') + '"><b>' + cnt + '</b>' + (mode === 'out' && c.nn ? '<small>' + (100 * c.iqr / c.nn).toFixed(1) + '% · range ' + fmt(r4(c.lo)) + ' to ' + fmt(r4(c.hi)) + '</small>' : cnt ? '<small>' + (100 * cnt / Math.max(1, c.n)).toFixed(1) + '%</small>' : '') + '</td>' +
+        (mode === 'out' ? '<td class="n' + (c.z ? ' hit' : '') + '"><b>' + c.z + '</b>' + (c.nn ? '<small>' + (100 * c.z / c.nn).toFixed(1) + '% · max |z| ' + c.mz.toFixed(2) + '</small>' : '') + '</td>' : '') +
         '<td class="dq-plan">' + (p ? '<span class="dq-ok">✓</span> ' + esc(p.label) : '') + '</td><td class="dq-act">' + (open ? '' : btn) + '</td></tr>';
       if (open) h += '<tr class="dq-edrow"><td colspan="' + (mode === 'out' ? 6 : 5) + '">' + editor(c) + '</td></tr>';
     });
