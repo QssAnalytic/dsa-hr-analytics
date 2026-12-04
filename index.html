@@ -421,8 +421,8 @@ body.pdf #normality .note li{font-size:13.5px;padding:4px 0}
 .ltadd{border:0;background:none;color:var(--ink);font:600 13px inherit;font-family:inherit;padding:9px 12px;cursor:pointer;white-space:nowrap}
 .ltn:focus-visible,.ltx:focus-visible,.ltadd:focus-visible{outline:3px solid #188CE5;outline-offset:-3px}
 .labback{display:none;margin-bottom:10px}
-body.labmode main>*:not(#lab),body.labmode>header,body.labmode>section:not(#lab),body.labmode footer,body.labmode .sec:not(#lab),body.labmode header.hero{display:none!important}
-body.labmode #lab{display:block!important;padding-top:20px}body.labmode .labback{display:inline-block}
+body.labmode,body.reportmode{overflow:hidden}body.labmode #lab,body.reportmode #report{position:fixed;inset:0;z-index:1500;overflow:auto;background:var(--bg,#F6F6FA);box-shadow:0 0 0 100vmax rgba(10,10,20,.5)}
+body.labmode #lab{display:block!important;padding-top:20px}body.labmode .labback,body.reportmode .labback{display:inline-flex;position:sticky;top:10px;z-index:5;float:right;margin:0 0 10px;background:var(--ink);color:#fff!important;text-decoration:none;font:700 14px/1 inherit;font-family:inherit;padding:11px 16px;border:0;cursor:pointer}
 body.labmode #lab .wrap{max-width:none;padding:0 2vw}body.labmode .lab{grid-template-columns:minmax(0,2fr) minmax(320px,1fr)}
 body.labmode .ai{top:140px;max-height:calc(100vh - 160px)}
 
@@ -464,7 +464,7 @@ body.labmode .ai{top:140px;max-height:calc(100vh - 160px)}
 body.reporting .addrep{display:inline-block}.addrep.done{background:#2DB757;color:#fff;border-style:solid;border-color:#2DB757}
 .dohead,.fch,.dsch,.dqtabs{flex-wrap:wrap}.dohead{display:flex;align-items:flex-end;gap:12px}.dqtabs .addrep{align-self:center;margin-bottom:4px}
 #report{display:none}body.reportmode #report{display:block!important;padding-top:20px}body.reportmode .labback{display:inline-block}
-body.reportmode main>*:not(#report),body.reportmode>section:not(#report),body.reportmode footer,body.reportmode .sec:not(#report),body.reportmode header.hero{display:none!important}
+
 .repbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:12px}
 .repcount{font-weight:700;margin:0}.repdl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.repdl button.btn{border:0;cursor:pointer;font-family:inherit}
 .repempty{background:#F6F6FA;padding:28px;margin-top:18px;font-size:16px}
@@ -755,12 +755,12 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 <div id='fmzlist' class='chks fmzl'></div></div><p id='fmmsg' class='fmmsg' role='status'></p>
 <div class='fmwrap'><table id='fmt' class='vt'></table></div>
 </div>
-<section id='report' class='sec repsec'><div class='wrap'><div class='sh'><div><p class='kick'>REPORT BUILDER</p><h2>Report</h2></div></div><button id='repback' type='button' class='lnk labback'>← Back to the site</button>
+<section id='report' class='sec repsec'><div class='wrap'><div class='sh'><div><p class='kick'>REPORT BUILDER</p><h2>Report</h2></div></div><button id='repback' type='button' class='lnk labback'>× Close report</button>
 <div class='repbar'><p id='repcount' class='repcount'></p><div id='repdl' class='repdl' hidden><button id='rep-pdf' type='button' class='btn'>Download report (PDF) ↓</button><button id='rep-slides' type='button' class='btn'>Download slides (PDF) ↓</button><button id='rep-clear' type='button' class='lnk'>Clear report</button></div></div>
 <p id='repmsg' class='upmsg2' role='status'></p>
 <div id='repempty' class='repempty'><p class='re-t'><b>Your report is empty.</b> Build it in three steps:</p><ol class='flow dark'><li class='now'><i>1</i><span><b>Turn on Create report</b><small>The switch in the top menu</small></span></li><li><i>2</i><span><b>Add analyses</b><small>“+ Add to report” on any table or chart</small></span></li><li><i>3</i><span><b>Download</b><small>PDF report or 16:9 slides</small></span></li></ol><button id='re-on' type='button' class='btn'>Turn on Create report and go to the data →</button></div>
 <div id='repitems' class='repitems'></div>
-</div></section><section id='lab' class='sec labsec'><div class='wrap'><div class='sh'><div><p class='kick'>PYTHON + CLAUDE IN CHROME</p><h2>Python Lab</h2></div></div><button id='labback' type='button' class='lnk labback'>← Back to the site</button>
+</div></section><section id='lab' class='sec labsec'><div class='wrap'><div class='sh'><div><p class='kick'>PYTHON + CLAUDE IN CHROME</p><h2>Python Lab</h2></div></div><button id='labback' type='button' class='lnk labback'>× Close Lab</button>
 <p class='p labl'>Python runs right here in your browser (pandas, NumPy, SciPy, statsmodels, scikit-learn, XGBoost, matplotlib). The data loaded in the Data workspace is ready as <code>df</code>.</p>
 <div class='lab'>
 <div class='nbk'>
@@ -860,7 +860,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   var m=/^#session-([1-6])$/.exec(location.hash);if(m&&m[1]!=="1")show(+m[1]);
 })();
 </script>
-<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796369000'></script><script src='steps.js?v=1796375000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796371000'></script><script src='lab.js?v=1796375000'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796341000'></script><script src='dup.js?v=1796373000'></script><script src='prep.js?v=1796369000'></script><script src='quality.js?v=1796369000'></script><script src='s2code.js?v=1796373000'></script><script>
+<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796369000'></script><script src='steps.js?v=1796375000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796376000'></script><script src='lab.js?v=1796376000'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796341000'></script><script src='dup.js?v=1796373000'></script><script src='prep.js?v=1796369000'></script><script src='quality.js?v=1796369000'></script><script src='s2code.js?v=1796373000'></script><script>
 /* Session 2 tools: one at a time. Opening a tool closes the other tools and their results, so the new one is not added below. */
 (function () {
   var box = document.querySelector('#sess2 .wsbtns'); if (!box) return;
@@ -885,7 +885,7 @@ var d=document.getElementById('updrop');if(d){['dragenter','dragover'].forEach(f
 (function(){
 var on=document.getElementById('re-on');if(on)on.addEventListener('click',function(){var t=document.getElementById('rep-toggle');if(t&&t.getAttribute('aria-pressed')!=='true')t.click();var b=document.getElementById('repback');if(b)b.click();setTimeout(function(){var d=document.getElementById('data');d&&d.scrollIntoView({behavior:'smooth'})},50)});
 [].forEach.call(document.querySelectorAll('[data-cd]'),function(p){var m=p.closest('main');var b=m&&m.querySelector('.sdate b'),s=m&&m.querySelector('.sdate span');if(!b||!s)return;var mm=s.textContent.match(/([A-Za-z]+)\s*(\d{4})/);if(!mm)return;var d=new Date(b.textContent+' '+mm[1]+' '+mm[2]);var days=Math.ceil((d-new Date())/864e5);if(days>0)p.innerHTML='Opens in <b>'+days+'</b> '+(days===1?'day':'days')});
-[].forEach.call(document.querySelectorAll('[data-golab]'),function(a){a.addEventListener('click',function(e){e.preventDefault();var s1=document.querySelector('.stab[data-s="1"]');s1&&s1.click();setTimeout(function(){location.hash='lab'},30)})});
+[].forEach.call(document.querySelectorAll('[data-golab]'),function(a){a.addEventListener('click',function(e){e.preventDefault();if(window.HRLab)HRLab.open()})});
 var st=document.getElementById('pystat'),h=document.getElementById('labhint');if(st&&h&&window.MutationObserver){new MutationObserver(function(){h.hidden=/ready|hazır|running/i.test(st.textContent)}).observe(st,{subtree:true,childList:true,characterData:true})}
 })();
 </script></body></html>

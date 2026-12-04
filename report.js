@@ -198,9 +198,17 @@
   $("rep-clear").addEventListener("click", function () { if (!items.length) return; items = []; save(); draw(); $("repmsg").textContent = "Report cleared."; });
 
   // ---------- page mode ----------
-  function mode() { var r = location.hash === "#report"; document.body.classList.toggle("reportmode", r); if (r) { draw(); window.scrollTo(0, 0); } }
+  // The report opens over the page from any session; Back returns to the same place and session.
+  var repEl = $("report"); if (repEl && repEl.parentNode !== document.body) document.body.appendChild(repEl);
+  var repHash = location.hash === "#report" ? "" : location.hash, repY = 0, repOn = false;
+  document.addEventListener("click", function () { if (!repOn) repY = window.scrollY; }, true);
+  function mode() {
+    if (location.hash === "#report") { try { history.replaceState(null, "", repHash || location.pathname + location.search); } catch (e) {} if (!repOn) { repOn = true; document.body.classList.add("reportmode"); draw(); if (repEl) repEl.scrollTop = 0; } }
+    else repHash = location.hash;
+  }
   window.addEventListener("hashchange", mode);
-  $("repback").addEventListener("click", function () { history.pushState("", document.title, location.pathname + location.search); mode(); });
+  $("repback").addEventListener("click", function () { repOn = false; document.body.classList.remove("reportmode"); window.scrollTo(0, repY); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && repOn) $("repback").click(); });
   load(); var was = ""; try { was = localStorage.getItem(KEY + "-on") || ""; } catch (x) {} setOn(!!was); draw(); mode();
   window.HRReport = { items: function () { return items; }, reportPdf: function () { return images().then(reportPdf); }, slidesPdf: function () { return images().then(slidesPdf); }, rule: ruleInsight };
 })();

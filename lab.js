@@ -239,8 +239,18 @@
   }
   document.querySelectorAll(".sug.cp").forEach(function (b) { b.addEventListener("click", function () {
     (navigator.clipboard ? navigator.clipboard.writeText(b.textContent) : Promise.reject()).then(function () { $("cpmsg").textContent = "Copied. Paste it into the Claude side panel."; }, function () { $("cpmsg").textContent = "Select the text and copy it."; }); }); });
-  function labMode() { var on = location.hash === "#lab"; document.body.classList.toggle("labmode", on); if (on) window.scrollTo(0, 0); }
+  // The Lab opens over the page (like Show full data) from any session, and Close returns to the same place and session.
+  var labEl = $("lab"); if (labEl && labEl.parentNode !== document.body) document.body.appendChild(labEl);
+  var keepHash = location.hash === "#lab" ? "" : location.hash, lastY = 0, labOn = false;
+  document.addEventListener("click", function () { if (!labOn) lastY = window.scrollY; }, true);
+  function openLab() { if (labOn) return; labOn = true; document.body.classList.add("labmode"); if (labEl) labEl.scrollTop = 0; var c = $("labback"); if (c) setTimeout(function () { c.focus(); }, 50); }
+  function closeLab() { if (!labOn) return; labOn = false; document.body.classList.remove("labmode"); window.scrollTo(0, lastY); }
+  function labMode() {
+    if (location.hash === "#lab") { try { history.replaceState(null, "", keepHash || location.pathname + location.search); } catch (e) {} openLab(); }
+    else keepHash = location.hash;
+  }
   window.addEventListener("hashchange", labMode); labMode();
-  $("labback").addEventListener("click", function () { history.pushState("", document.title, location.pathname + location.search); labMode(); });
-  window.HRLab = { addTab: function (name, codes) { var t = newTab(name, codes); if (location.hash !== "#lab") location.hash = "lab"; else labMode(); startPython().catch(function () {}); return t; }, run: function (code) { return runCode(code); }, put: function (path, text) { return startPython().then(function () { return enqueue(function () { py.FS.writeFile(path, text); }); }); }, cells: function () { return cells; }, tools: TOOLS, ctx: ctx };
+  $("labback").addEventListener("click", closeLab);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && labOn && !e.target.closest("textarea")) closeLab(); });
+  window.HRLab = { open: function () { openLab(); }, close: function () { closeLab(); }, addTab: function (name, codes) { var t = newTab(name, codes); openLab(); startPython().catch(function () {}); return t; }, run: function (code) { return runCode(code); }, put: function (path, text) { return startPython().then(function () { return enqueue(function () { py.FS.writeFile(path, text); }); }); }, cells: function () { return cells; }, tools: TOOLS, ctx: ctx };
 })();
