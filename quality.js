@@ -291,7 +291,7 @@
     h += '<div class="dq-dv"><div class="dq-dvh"><p class="cik">DATA AFTER ' + (m === 'miss' ? 'IMPUTATION' : 'TREATMENT') + '</p><div class="dup-mode dq-dvt"><button type="button" data-v="changed" class="on">Changed rows</button><button type="button" data-v="all">All rows</button></div></div>' +
       '<p class="dq-lg"><span class="dq-c">old → <b>new</b></span> changed value &nbsp; <span class="dq-d">removed row</span></p><div id="dqdv"></div></div>';
     h += '<p class="dup-done" data-noi18n>✓ ' + bi('All sessions now use the cleaned data.', 'Bütün sessiyalar indi təmizlənmiş datadan istifadə edir.') + '</p>';
-    h += '<div class="dup-act"><button id="dqcsv" type="button" class="btn">Save data · CSV</button><button id="dqxlsx" type="button" class="btn ghostb">Save data · Excel</button></div>';
+    h += '<div class="dup-act"><button id="dqcsv" type="button" class="btn">Save data · CSV</button><button id="dqxlsx" type="button" class="btn ghostb">Save data · Excel + Steps</button></div>';
     var out = $('dqout2'); out.innerHTML = h; out.hidden = false; dataView(); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function dataView() {

@@ -130,7 +130,7 @@
     h += '<div class="dq-dv"><div class="dq-dvh"><p class="cik">DATA AFTER ' + (m === 'encode' ? 'ENCODING' : 'SCALING') + '</p><div class="dup-mode dq-dvt"><button type="button" data-v="new" class="on">Features and new columns</button><button type="button" data-v="all">All columns</button></div></div>' +
       '<p class="dq-lg"><span class="dq-n">new column</span> added next to its original</p><div id="prdv"></div></div>';
     h += '<p class="dup-done" data-noi18n>✓ ' + bi('All sessions now use the prepared data.', 'Bütün sessiyalar indi hazırlanmış datadan istifadə edir.') + '</p>';
-    h += '<div class="dup-act"><button id="prcsv" type="button" class="btn">Save data · CSV</button><button id="prxlsx" type="button" class="btn ghostb">Save data · Excel</button></div>';
+    h += '<div class="dup-act"><button id="prcsv" type="button" class="btn">Save data · CSV</button><button id="prxlsx" type="button" class="btn ghostb">Save data · Excel + Steps</button></div>';
     var out = $('prout'); out.innerHTML = h; out.hidden = false; dataView(); out.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function dataView() {
