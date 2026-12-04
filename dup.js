@@ -96,7 +96,8 @@
     var base = T.name.replace(/\.(csv|xlsx|tsv|txt)$/i, '');
     cleaned = { head: T.head, rows: rows, name: base + '_no_duplicates' };
     var removed = T.rows.length - rows.length;
-    site().replace([T.head].concat(rows), cleaned.name + '.csv');
+    var py = 'df = df.drop_duplicates(' + (F.cols ? 'subset=' + JSON.stringify(F.cols) : '') + ')';
+    site().replace([T.head].concat(rows), cleaned.name + '.csv', { tool: 'Duplicates', label: 'Duplicates · ' + removed + ' rows removed' + (F.cols ? ' (by ' + F.cols.join(', ') + ')' : ' (full row)'), features: F.cols || [], py: [py] });
     // the site now works on the cleaned data; keep the result panel and offer the download
     $('dupremove').hidden = true; $('dupcsv').hidden = false; $('dupxlsx').hidden = false;
     $('dupname').textContent = cleaned.name + '.csv';

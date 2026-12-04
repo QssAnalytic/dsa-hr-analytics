@@ -240,9 +240,35 @@
     T.rows.forEach(function (r, i) { js.forEach(function (j) { if (!drop[i] && String(r[j] == null ? '' : r[j]) !== String(rows[i][j] == null ? '' : rows[i][j])) (ch[i] = ch[i] || {})[j] = 1; }); });
     diff = { head: head, js: js, old: T.rows, neu: rows, drop: drop, ch: ch, view: 'changed' };
     var base = T.name.replace(/\.(csv|xlsx|tsv|txt)$/i, '').replace(/_clean$/, ''); lastName = base + '_clean.csv';
-    var doneMode = mode; plans[mode] = {}; openF = null;
-    site().replace([head].concat(keep), lastName);
+    var doneMode = mode, py = pyOf(mode, names, P), lab = (mode === 'miss' ? 'Missing values · ' : 'Outliers · ') + names.map(function (n) { return n + ' ' + P[n].label.split(' · ')[0].split(' → ')[0]; }).join(', ');
+    plans[mode] = {}; openF = null;
+    site().replace([head].concat(keep), lastName, { tool: doneMode === 'miss' ? 'Missing values' : 'Outliers', label: lab, features: names, py: py });
     render(doneMode, info, T.rows.length, keep.length);
+  }
+  // the same treatment in pandas, for the steps' Python code
+  function pyOf(m, names, P) {
+    var q = function (s) { return JSON.stringify(s); }, out = [];
+    if (m === 'miss') names.forEach(function (n) { var p = P[n], c = 'df[' + q(n) + ']', ty = (colOf(n) || {}).type;
+      var pre = ty === 'date' ? [c + ' = pd.to_datetime(' + c + ', dayfirst=True)'] : [];
+      out = out.concat(pre, [{ mean: c + ' = ' + c + '.fillna(' + c + '.mean())', median: c + ' = ' + c + '.fillna(' + c + '.median())', mode: c + ' = ' + c + '.fillna(' + c + '.mode()[0])',
+        constant: c + ' = ' + c + '.fillna(' + (ty === 'num' && !isNaN(num(p.cv)) ? num(p.cv) : q(String(p.cv))) + ')', ffill: c + ' = ' + c + '.ffill()', bfill: c + ' = ' + c + '.bfill()',
+        interp: c + ' = ' + c + '.interpolate()', drop: 'df = df.dropna(subset=[' + q(n) + '])' }[p.m]]); });
+    else {
+      out.push('bounds = {}  # all bounds from the same data, before any change');
+      names.forEach(function (n) { var p = P[n], c = 'df[' + q(n) + ']';
+        out.push({ iqr: 'q1, q3 = ' + c + '.quantile([0.25, 0.75]); bounds[' + q(n) + '] = (q1 - 1.5 * (q3 - q1), q3 + 1.5 * (q3 - q1))',
+          z: 'bounds[' + q(n) + '] = (' + c + '.mean() - 3 * ' + c + '.std(), ' + c + '.mean() + 3 * ' + c + '.std())',
+          pct: 'bounds[' + q(n) + '] = tuple(' + c + '.quantile([' + numv(p.pl, 1) / 100 + ', ' + numv(p.ph, 99) / 100 + ']))',
+          custom: 'bounds[' + q(n) + '] = (' + (p.cl === '' ? '-np.inf' : numv(p.cl, 0)) + ', ' + (p.ch === '' ? 'np.inf' : numv(p.ch, 0)) + ')' }[p.rule]); });
+      var rm = [];
+      names.forEach(function (n) { var p = P[n], c = 'df[' + q(n) + ']', b = 'lo, hi = bounds[' + q(n) + ']; ';
+        if (p.m === 'cap') out.push(b + c + ' = ' + c + '.clip(lo, hi)');
+        else if (p.m === 'median') out.push(b + 'df.loc[~' + c + '.between(lo, hi) & ' + c + '.notna(), ' + q(n) + '] = ' + c + '.median()');
+        else if (p.m === 'log') out.push(c + ' = np.log1p(' + c + ')');
+        else rm.push('(df[' + q(n) + '].between(*bounds[' + q(n) + ']) | df[' + q(n) + '].isna())'); });
+      if (rm.length) out.push('df = df[' + rm.join(' & ') + ']');
+    }
+    return out;
   }
   function render(m, info, n0, n1) {
     var h = '<p class="cik">' + (m === 'miss' ? 'MISSING VALUE IMPUTATION' : 'OUTLIER TREATMENT') + ' · ' + esc(lastName) + '</p>';
@@ -307,7 +333,8 @@
     W.addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]'); if (!b || b.disabled) return; var a = b.getAttribute('data-act'), f = b.getAttribute('data-f');
       if (a === 'open') open(f); else if (a === 'unplan') { delete plans[mode][f]; if (openF === f) openF = null; work(); }
-      else if (a === 'cancel') { openF = null; work(); } else if (a === 'apply') applyDraft(); else if (a === 'complete') complete();
+      else if (a === 'cancel') { openF = null; work(); } else if (a === 'apply') applyDraft();
+      else if (a === 'complete') { if (window.HRSteps) HRSteps.check(mode === 'miss' ? 'impute' : 'outliers', Object.keys(plans[mode]), plans[mode], complete); else complete(); }
       else if (a === 'm') { draft.m = b.getAttribute('data-v'); work(); } else if (a === 'r') { draft.rule = b.getAttribute('data-v'); work(); }
     });
     W.addEventListener('input', function (e) { var k = e.target.getAttribute('data-in'); if (!k) return; draft[k] = e.target.value; clearTimeout(tmr); tmr = setTimeout(pvUpdate, 250); });

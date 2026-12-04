@@ -111,9 +111,15 @@
       var cols = r.cols.map(function (x) { return insertCol(nm, x.name, x.vals); });
       info.push({ name: nm, cols: cols, what: P[nm].label, r: r }); });
     var base = T.name.replace(/\.(csv|xlsx|tsv|txt)$/i, '').replace(/_prepared$/, ''); lastName = base + '_prepared.csv';
-    var m = mode; plans[mode] = {}; openF = null;
+    var m = mode, q = function (s) { return JSON.stringify(s); }, py = [];
+    names.forEach(function (nm) { var p = P[nm], c = 'df[' + q(nm) + ']';
+      py.push({ label: 'df[' + q(nm + '_code') + '] = ' + c + ".astype('category').cat.codes", onehot: 'df = df.join(pd.get_dummies(' + c + ', prefix=' + q(nm) + ', dtype=int))',
+        minmax: 'df[' + q(nm + '_minmax') + '] = (' + c + ' - ' + c + '.min()) / (' + c + '.max() - ' + c + '.min())', z: 'df[' + q(nm + '_z') + '] = (' + c + ' - ' + c + '.mean()) / ' + c + '.std()',
+        robust: 'df[' + q(nm + '_robust') + '] = (' + c + ' - ' + c + '.median()) / (' + c + '.quantile(0.75) - ' + c + '.quantile(0.25))' }[p.m]); });
+    var meta = { tool: mode === 'encode' ? 'Encoding' : 'Scaling', label: (mode === 'encode' ? 'Encoding · ' : 'Scaling · ') + names.map(function (n) { return n + ' ' + P[n].label.split(' ')[0].replace('Standardization', 'z-score'); }).join(', ') + ' (+' + added.length + ')', features: names, py: py };
+    plans[mode] = {}; openF = null;
     done = { head: head, rows: rows, added: added, names: names, view: 'new' };
-    site().replace([head].concat(rows), lastName);
+    site().replace([head].concat(rows), lastName, meta);
     render(m, info);
   }
   function render(m, info) {
@@ -162,7 +168,7 @@
       if (a === 'open') open(f); else if (a === 'unplan') { delete plans[mode][f]; if (openF === f) openF = null; work(); }
       else if (a === 'cancel') { openF = null; work(); } else if (a === 'm') { draft.m = b.getAttribute('data-v'); work(); }
       else if (a === 'apply') { var c = colOf(openF); plans[mode][openF] = { m: draft.m, label: one(c, draft).what }; openF = null; work(); }
-      else if (a === 'complete') complete();
+      else if (a === 'complete') { if (window.HRSteps) HRSteps.check(mode, Object.keys(plans[mode]), plans[mode], complete); else complete(); }
     });
     $('prout').addEventListener('click', function (e) { var v = e.target.closest('[data-v]'); if (v && done) { done.view = v.getAttribute('data-v'); dataView(); return; }
       if (e.target.id === 'prcsv') save('csv'); else if (e.target.id === 'prxlsx') save('xlsx'); });
