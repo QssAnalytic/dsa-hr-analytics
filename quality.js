@@ -2,7 +2,8 @@
    Missing values — each method is active only when it is valid for every selected feature's type:
      numerical: all methods · date: Median, Mean, Mode, Constant, Forward / Backward fill, Interpolate, Drop rows ·
      categorical: Mode, Constant, Forward / Backward fill, Drop rows. Invalid methods are shown greyed out.
-   Outliers — detection: IQR rule (below Q1 − 1.5·IQR or above Q3 + 1.5·IQR) or Z-score (|z| > 3);
+   Outliers — bounds: IQR rule (Q1 − 1.5·IQR … Q3 + 1.5·IQR), Z-score (mean ± 3·std), Percentile (e.g. 1st … 99th = winsorizing) or Custom min / max;
+   treatment: Coerce (values beyond the bounds become the bound), Remove rows, Replace with median, Log transform;
    treatment: Cap (coerce to the bounds), Remove rows, Replace with median, Log transform (log(1 + x)).
    The changes are applied to the chosen columns, the site switches to the cleaned data and "Save data" downloads it. */
 (function () {
@@ -32,7 +33,7 @@
       ['constant', 'Constant value', 'a value you type, e.g. 0, Unknown, 2025-01-01'], ['ffill', 'Forward fill', 'previous row’s value · time-ordered data'],
       ['bfill', 'Backward fill', 'next row’s value · time-ordered data'], ['interp', 'Interpolate', 'straight line between the rows before and after · numbers, dates'],
       ['drop', 'Drop rows', 'remove rows with a missing value']],
-    out: [['cap', 'Cap (coerce)', 'values beyond the bounds are set to the bound'], ['remove', 'Remove rows', 'drop the rows with an outlier'],
+    out: [['cap', 'Coerce', 'values beyond the bounds become the bound · the row stays'], ['remove', 'Remove rows', 'drop the rows with an outlier'],
       ['median', 'Replace with median', 'outliers treated as errors → median · robust'], ['log', 'Log transform', 'log(1 + x) on the whole column · values ≥ 0, right-skewed']]
   };
 
@@ -52,7 +53,7 @@
         var sd = 0; a.forEach(function (v) { sd += (v - mean) * (v - mean); }); sd = Math.sqrt(sd / (a.length - 1));
         a.forEach(function (v) { if (v < lo || v > hi) c.iqr++; var z = Math.abs((v - mean) / sd); if (z > 3) c.z++; if (z > c.mz) c.mz = z; });
         var m3 = 0; a.forEach(function (v) { m3 += Math.pow((v - mean) / sd, 3); }); c.skew = m3 / a.length; c.min = s[0];
-        c.lo = lo; c.hi = hi; c.nn = a.length; c.outliers = detect === 'iqr' ? c.iqr : c.z; c.var = true;
+        c.lo = lo; c.hi = hi; c.nn = a.length; c.outliers = detect === 'iqr' ? c.iqr : detect === 'z' ? c.z : (function () { var b = bounds(a); return a.filter(function (v) { return v < b.lo || v > b.hi; }).length; })(); c.var = true;
       }
       return c;
     });
@@ -78,8 +79,14 @@
     }
     B.innerHTML = h;
   }
+  function ord(n) { var k = Math.abs(n) % 100, s = k >= 11 && k <= 13 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[k % 10] || 'th'; return n + s; }
+  function pin(id, d) { var v = $(id) && $(id).value.trim(); return v === '' || v == null || isNaN(Number(v)) ? d : Number(v); }
+  function ruleName() { return { iqr: '1.5 × IQR', z: '|z| > 3', pct: ord(pin('dqpl', 1)) + ' … ' + ord(pin('dqph', 99)) + ' percentile', custom: 'custom bounds' }[detect]; }
   function bounds(a) {
     var s = a.slice().sort(function (x, y) { return x - y; });
+    if (detect === 'pct') { var pl = Math.min(Math.max(pin('dqpl', 1), 0), 50), ph = Math.max(Math.min(pin('dqph', 99), 100), 50), lo = quant(s, pl / 100), hi = quant(s, ph / 100);
+      return { lo: lo, hi: hi, how: ord(pl) + ' percentile = ' + fmt(r4(lo)) + ', ' + ord(ph) + ' = ' + fmt(r4(hi)) }; }
+    if (detect === 'custom') { var cl = pin('dqcl', -Infinity), ch = pin('dqch', Infinity); return { lo: cl, hi: ch, how: 'min = ' + (isFinite(cl) ? fmt(cl) : '—') + ', max = ' + (isFinite(ch) ? fmt(ch) : '—') }; }
     if (detect === 'iqr') { var q1 = quant(s, 0.25), q3 = quant(s, 0.75), iqr = q3 - q1; return { lo: q1 - 1.5 * iqr, hi: q3 + 1.5 * iqr, how: 'Q1 = ' + fmt(q1) + ', Q3 = ' + fmt(q3) + ', IQR = ' + fmt(iqr) }; }
     var m = 0; a.forEach(function (v) { m += v; }); m /= a.length; var sd = 0; a.forEach(function (v) { sd += (v - m) * (v - m); }); sd = Math.sqrt(sd / (a.length - 1));
     return { lo: m - 3 * sd, hi: m + 3 * sd, how: 'mean = ' + fmt(m) + ', std = ' + fmt(sd) };
@@ -105,7 +112,8 @@
     $('dqk1').textContent = mode === 'miss' ? 'MISSING VALUE IMPUTATION · METHOD' : 'OUTLIER TREATMENT';
     methods();
     $('dqdetect').hidden = mode !== 'out';
-    ['iqr', 'z'].forEach(function (k) { var b = $('dd-' + k); b.classList.toggle('on', detect === k); b.setAttribute('aria-pressed', detect === k); });
+    ['iqr', 'z', 'pct', 'custom'].forEach(function (k) { var b = $('dd-' + k); b.classList.toggle('on', detect === k); b.setAttribute('aria-pressed', detect === k); });
+    $('dqpct').hidden = detect !== 'pct'; $('dqcust').hidden = detect !== 'custom';
     $('dqgo').textContent = mode === 'miss' ? 'Impute missing values →' : 'Treat outliers →';
     $('dqds').textContent = site().dsName();
     count();
@@ -142,6 +150,7 @@
     var names = chosen(); if (!names.length) { msg.textContent = 'Select at least one feature.'; return; }
     var T = site().table(), head = T.head, rows = T.rows.map(function (r) { return r.slice(); }), info = [], drop = {}, m = meth[mode];
     var byName = {}; cols().forEach(function (c) { byName[c.name] = c; });
+    if (mode === 'out' && detect === 'custom' && $('dqcl').value.trim() === '' && $('dqch').value.trim() === '') { msg.textContent = 'Type a min, a max or both.'; $('dqcl').focus(); return; }
     if (mode === 'miss' && m === 'constant' && $('dqconstv').value.trim() === '') { msg.textContent = 'Type the constant value.'; $('dqconstv').focus(); return; }
     names.forEach(function (nm) {
       var c = byName[nm]; if (!c) return; var j = c.j, raw = rows.map(function (r) { return r[j]; });
@@ -175,7 +184,7 @@
       } else {
         var x = raw.map(num), ok = x.filter(function (v) { return !isNaN(v); }), b = bounds(ok), oi = [];
         x.forEach(function (v, i) { if (!isNaN(v) && (v < b.lo || v > b.hi)) oi.push(i); });
-        var rng = bi('bounds ', 'sərhədlər ') + fmt(r4(b.lo)) + ' … ' + fmt(r4(b.hi)) + ' (' + (detect === 'iqr' ? '1.5 × IQR' : '|z| > 3') + '; ' + b.how + ')';
+        var rng = bi('bounds ', 'sərhədlər ') + fmt(r4(b.lo)) + ' … ' + fmt(r4(b.hi)) + ' (' + ruleName() + '; ' + b.how + ')';
         if (m === 'remove') { oi.forEach(function (i) { drop[i] = 1; }); info.push({ name: nm, n: oi.length, what: bi('rows with an outlier removed', 'outlier olan sətir silindi'), rng: rng }); return; }
         if (m === 'log') {
           if (Math.min.apply(null, ok) <= -1) { info.push({ name: nm, n: 0, what: bi('skipped: log needs values above −1', 'ötürüldü: log üçün dəyərlər −1-dən böyük olmalıdır'), skip: true }); return; }
@@ -185,7 +194,7 @@
         }
         var s = ok.slice().sort(function (p, q) { return p - q; }), med = quant(s, 0.5);
         oi.forEach(function (i) { rows[i][j] = m === 'cap' ? r4(x[i] < b.lo ? b.lo : b.hi) : med; });
-        info.push({ name: nm, n: oi.length, what: m === 'cap' ? bi('values capped to the bounds', 'dəyər sərhədə çəkildi') : bi('values replaced with the median ', 'dəyər median ilə əvəzləndi: ') + '<b>' + fmt(med) + '</b>', rng: rng });
+        info.push({ name: nm, n: oi.length, what: m === 'cap' ? bi('values coerced to the bounds', 'dəyər sərhədə çəkildi (coerce)') : bi('values replaced with the median ', 'dəyər median ilə əvəzləndi: ') + '<b>' + fmt(med) + '</b>', rng: rng });
       }
     });
     var keepRows = rows.filter(function (r, i) { return !drop[i]; });
@@ -252,6 +261,9 @@
     $('qm-out').addEventListener('click', function () { setMode('out'); });
     $('dd-iqr').addEventListener('click', function () { detect = 'iqr'; $('dqlist2').textContent = ''; build(); });
     $('dd-z').addEventListener('click', function () { detect = 'z'; $('dqlist2').textContent = ''; build(); });
+    $('dd-pct').addEventListener('click', function () { detect = 'pct'; $('dqlist2').textContent = ''; build(); });
+    $('dd-custom').addEventListener('click', function () { detect = 'custom'; $('dqlist2').textContent = ''; build(); });
+    ['dqpl', 'dqph', 'dqcl', 'dqch'].forEach(function (id) { $(id).addEventListener('change', function () { $('dqlist2').textContent = ''; build(); }); });
     $('dqmethods').addEventListener('click', function (e) { var b = e.target.closest('[data-m]'); if (!b) return; meth[mode] = b.getAttribute('data-m'); build(); });
     $('dqlist2').addEventListener('change', function () { count(); methods(); });
     $('dqall2').addEventListener('click', function () { $('dqlist2').querySelectorAll('input').forEach(function (c) { c.checked = true; }); count(); methods(); });
