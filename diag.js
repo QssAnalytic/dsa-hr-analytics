@@ -256,9 +256,9 @@
     }
     if (chi.length) {
       h += '<h4 class="dg-h">Chi-square <small>' + bi('categorical features × ' + esc(T.name), 'kateqorik dəyişənlər × ' + esc(T.name)) + '</small></h4>';
-      h += '<div class="citw"><table class="citbl dg-t"><thead><tr><th>Feature</th><th>n</th><th>χ²</th><th>df</th><th>p</th><th>Cramér\'s V</th><th>Result</th></tr></thead><tbody>';
+      h += '<div class="citw"><table class="citbl dg-t"><thead><tr><th>Feature</th><th>n</th><th>Cramér\'s V</th><th>p</th><th>Result</th></tr></thead><tbody>';
       sort(chi).forEach(function (r) {
-        h += '<tr><td>' + esc(r.name) + (r.lowExp > 0.2 ? ' <small class="dg-warn" title="More than 20% of cells expect fewer than 5 cases">⚠ small cells</small>' : '') + '</td><td>' + r.n.toLocaleString('en-US') + '</td><td><b>' + f(r.chi, 2) + '</b></td><td>' + r.df + '</td><td>' + fp(r.p) + '</td><td>' + f(r.V, 3) + '</td><td data-noi18n>' + sig(r.p) + ' · ' + bi(strength(r)[0], strength(r)[1]) + '</td></tr>';
+        h += '<tr><td>' + esc(r.name) + (r.lowExp > 0.2 ? ' <small class="dg-warn" title="More than 20% of cells expect fewer than 5 cases">⚠ small cells</small>' : '') + '</td><td>' + r.n.toLocaleString('en-US') + '</td><td><b>' + f(r.V, 3) + '</b></td><td>' + fp(r.p) + '</td><td data-noi18n>' + sig(r.p) + ' · ' + bi(strength(r)[0], strength(r)[1]) + '</td></tr>';
       });
       h += '</tbody></table></div>';
     }
