@@ -4,8 +4,8 @@
    · One Save data (CSV / Excel); the Excel file gets a second sheet "Steps". "Python code" shows the same steps in pandas.
    · Before a step, order warnings (e.g. scaling a feature that still has missing values) — warnings only, the user decides.
    · Data tabs: every new file (or the sample) opens in its own tab with its own steps, like browser tabs; + adds data,
-     × closes a tab (asks first if it has unsaved steps). Closing the page with unsaved steps shows the browser's "Leave site?"
-     box; all tabs are kept in this browser (IndexedDB) and offered back on the next visit. */
+     × closes a tab (asks first if it has unsaved steps); nothing is lost on a refresh or a closed
+     box; every change is kept in this browser (IndexedDB) right away and comes back after a refresh, like Google Sheets. */
 (function () {
   'use strict';
   function $(id) { return document.getElementById(id); }
@@ -15,15 +15,17 @@
   function num(v) { var n = Number(String(v).trim()); return miss(v) || !isFinite(n) ? NaN : n; }
 
   // one tab per data set: { base, steps, saved }; the active tab's fields are mirrored in base / steps / saved
-  var tabs = [], ai = -1, base = null, steps = [], saved = 0, inReplace = false, restoring = false, offer = null, bypass = false, origReplace = null, seq = 1;
+  var restored = false, tabs = [], ai = -1, base = null, steps = [], saved = 0, inReplace = false, restoring = false, offer = null, bypass = false, origReplace = null, seq = 1;
   function pull() { var t = tabs[ai]; base = t ? t.base : null; steps = t ? t.steps : []; saved = t ? t.saved : 0; }
   function push() { var t = tabs[ai]; if (t) { t.base = base; t.steps = steps; t.saved = saved; } }
 
   // ---------- browser storage (IndexedDB): the working copy survives a closed tab ----------
   var DB = 'dsa-lab-steps', ST = 'work';
   function idb(cb) { try { var r = indexedDB.open(DB, 1); r.onupgradeneeded = function () { r.result.createObjectStore(ST); }; r.onsuccess = function () { cb(r.result); }; r.onerror = function () { cb(null); }; } catch (e) { cb(null); } }
-  function persist() { push(); var keep = tabs.filter(function (x) { return x.steps.length || tabs.length > 1; });
-    idb(function (db) { if (!db) return; try { var tx = db.transaction(ST, 'readwrite'); if (keep.length && tabs.some(function (x) { return x.steps.length; })) tx.objectStore(ST).put({ tabs: tabs, ai: ai, at: Date.now() }, 'cur'); else tx.objectStore(ST).delete('cur'); } catch (e) { /* storage full or off */ } }); }
+  // every change is kept in this browser right away (like Google Sheets): a refresh brings back all tabs, steps and the current data
+  var ready = false;
+  function persist() { push(); if (!ready) return;
+    idb(function (db) { if (!db) return; try { db.transaction(ST, 'readwrite').objectStore(ST).put({ tabs: tabs, ai: ai, at: Date.now() }, 'cur'); } catch (e) { /* storage full or off */ } }); }
   function readStore(cb) { idb(function (db) { if (!db) return cb(null); try { var q = db.transaction(ST).objectStore(ST).get('cur'); q.onsuccess = function () { cb(q.result || null); }; q.onerror = function () { cb(null); }; } catch (e) { cb(null); } }); }
 
   function snap(name) { var T = site().table(); return { head: T.head.slice(), rows: T.rows.map(function (r) { return r.slice(); }), name: name || T.name }; }
@@ -130,8 +132,7 @@
   function draw() {
     drawTabs(); var B = $('stepsbar'); if (!B || !base) return; var m2 = $('s2msg'); if (m2 && /HR sample/.test(m2.textContent) && !/sample/i.test(base.name)) m2.textContent = '';
     var h = '';
-    if (offer && !steps.length && tabs.length < 2) { var on = offer.tabs.length, ns = offer.tabs.reduce(function (a, x) { return a + x.steps.length; }, 0);
-      h += '<div class="st-offer"><p><b>Continue where you left off?</b> ' + offer.tabs.map(function (x) { return esc(tabName(x)); }).join(', ') + ' · ' + on + (on === 1 ? ' data set' : ' data sets') + ', ' + ns + (ns === 1 ? ' step' : ' steps') + ' · ' + new Date(offer.at).toLocaleString() + '</p><button type="button" class="btn" data-st="cont">Continue</button><button type="button" class="dqb ghost" data-st="fresh">Start fresh</button></div>'; }
+    if (restored) h += '<p class="st-rest">↺ Restored from your last visit: your data tabs and steps are kept in this browser until you close them. <button type="button" class="lnk" data-st="fresh">Start fresh</button></p>';
     h += '<div class="st-head"><p class="dsk">DATA STEPS</p>' + (steps.length ? (unsaved() ? '<span class="st-un">● ' + unsaved() + ' unsaved ' + (unsaved() === 1 ? 'step' : 'steps') + '</span>' : '<span class="st-ok">✓ saved</span>') : '<span class="muted">No changes yet. Each Complete in Find duplicates, Data quality or Encoding &amp; scaling adds a step here.</span>') + '</div>';
     h += '<ol class="st-list"><li class="' + (steps.length ? '' : 'on') + '"><b>0</b><span>Original · ' + esc(base.name.replace(/ \(sample\)$/, '')) + '</span><em>' + base.rows.length.toLocaleString('en-US') + ' × ' + base.head.length + '</em>' + (steps.length ? '<button type="button" data-st="back" data-k="0" title="Back to the original data">↺</button>' : '') + '</li>' +
       steps.map(function (s, i) { var last = i === steps.length - 1; return '<li class="' + (last ? 'on' : '') + (i >= saved ? ' un' : '') + '"><b>' + (i + 1) + '</b><span>' + esc(s.label) + '</span><em>' + s.rows.length.toLocaleString('en-US') + ' × ' + s.head.length + '</em>' + (last ? '' : '<button type="button" data-st="back" data-k="' + (i + 1) + '" title="Back to this step">↺</button>') + '</li>'; }).join('') + '</ol>';
@@ -152,7 +153,10 @@
     var wait = setInterval(function () {
       if (!(site() && site().replace && site().table && window.HRPdfZip)) return; clearInterval(wait);
       hook(); draw();
-      readStore(function (o) { if (o && o.tabs && o.tabs.length && !steps.length && tabs.length < 2) { offer = o; draw(); } });
+      readStore(function (o) {
+        if (o && o.tabs && o.tabs.length && (o.tabs.length > 1 || o.tabs[0].steps.length || !/sample/i.test(o.tabs[0].base.name))) {
+          tabs = o.tabs; tabs.forEach(function (x) { x.id = seq++; }); ai = Math.min(Math.max(0, o.ai || 0), tabs.length - 1); pull(); load(cur()); restored = true; }
+        ready = true; persist(); draw(); });
     }, 100);
     document.addEventListener('click', function (e) {
       var b = e.target.closest('[data-st]'); if (b) { var a = b.getAttribute('data-st');
@@ -164,12 +168,13 @@
         else if (a === 'cont' && offer) { tabs = offer.tabs; tabs.forEach(function (x) { x.id = seq++; }); ai = Math.min(offer.ai || 0, tabs.length - 1); offer = null; pull(); load(cur()); draw(); }
         else if (a === 'tab') switchTo(+b.getAttribute('data-i')); else if (a === 'tabx') closeTab(+b.getAttribute('data-i'));
         else if (a === 'tabadd') { var fi = b.closest('#sess2') ? $('s2file') : $('upfile'); if (fi) fi.click(); }
-        else if (a === 'fresh') { offer = null; persist(); draw(); }
+        else if (a === 'fresh') modal('Start fresh?', '<p>All data tabs and their steps are removed from this browser and the HR sample data opens. Save first if you need the data.</p>', [['Start fresh', 'btn', function () {
+          restored = false; tabs = []; ai = -1; var s0 = $('b-sample'); if (s0) s0.click(); }], ['Cancel', 'dqb ghost', null]]);
         return; }
       // any tool's own Save data button also counts as saved
       if (e.target.closest('#dqcsv,#dqxlsx,#prcsv,#prxlsx,#dupcsv,#dupxlsx,#fmcsv,#fmxlsx')) setTimeout(markSaved, 0);
     }, true);
-    window.addEventListener('beforeunload', function (e) { push(); if (tabs.some(function (x) { return x.steps.length > x.saved; })) { e.preventDefault(); e.returnValue = ''; } });
+    window.addEventListener('pagehide', function () { push(); });
   }
   window.HRSteps = { check: check, sheets: sheets, steps: function () { return steps; }, base: function () { return base; }, python: python };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();

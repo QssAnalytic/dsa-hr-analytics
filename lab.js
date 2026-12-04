@@ -93,12 +93,25 @@
         .then(function () { var f = py.globals.get("_lab_run"); var r = f(code); f.destroy(); return JSON.parse(r); }); }); });
   }
 
+  // ---------- keep the notebook tabs in this browser (like Google Sheets: a refresh keeps the work) ----------
+  var LKEY = "dsa-lab-notebook-v1", saveT = null;
+  function persist() { clearTimeout(saveT); saveT = setTimeout(function () {
+    var o = { tabs: tabs.map(function (x) { return { name: x.name, cells: x.cells.map(function (c) { return { code: c.code, out: c.out, n: c.n }; }) }; }), active: tabs.indexOf(active) };
+    try { localStorage.setItem(LKEY, JSON.stringify(o)); }
+    catch (e) { try { o.tabs.forEach(function (x) { x.cells.forEach(function (c) { c.out = []; }); }); localStorage.setItem(LKEY, JSON.stringify(o)); } catch (e2) { /* storage full or off */ } } }, 400); }
+  function restore() {
+    var o = null; try { o = JSON.parse(localStorage.getItem(LKEY) || "null"); } catch (e) { o = null; }
+    if (!o || !o.tabs || !o.tabs.length) return false;
+    o.tabs.forEach(function (x) { var tb = { id: tabSeq++, name: x.name, cells: (x.cells || []).map(function (c) { return { id: nextId++, code: c.code || "", out: c.out || [], n: c.n || null }; }) }; if (!tb.cells.length) tb.cells.push({ id: nextId++, code: "", out: [], n: null }); tabs.push(tb); });
+    switchTab(tabs[Math.min(Math.max(0, o.active || 0), tabs.length - 1)]); return true;
+  }
+
   // ---------- notebook UI ----------
   function newTab(name, codes) { var t = { id: tabSeq++, name: name || "Notebook " + tabSeq, cells: [] }; tabs.push(t); switchTab(t);
     (codes && codes.length ? codes : [""]).forEach(function (c) { addCell(c); }); drawTabs(); return t; }
   function switchTab(t) { active = t; cells = t.cells; drawTabs(); drawCells(); }
   function closeTab(t) { var i = tabs.indexOf(t); if (i < 0) return; tabs.splice(i, 1); if (!tabs.length) { newTab("Notebook 1", ["# df holds the data from the Data workspace\ndf.head()"]); return; } if (active === t) switchTab(tabs[Math.max(0, i - 1)]); else drawTabs(); }
-  function drawTabs() { var bar = $("labtabs"); if (!bar) return; bar.textContent = "";
+  function drawTabs() { persist(); var bar = $("labtabs"); if (!bar) return; bar.textContent = "";
     tabs.forEach(function (t) { var w = el("div", { class: "ltb" + (t === active ? " on" : ""), role: "tab", "aria-selected": t === active ? "true" : "false" });
       var b = el("button", { type: "button", class: "ltn", title: t.name }, t.name); b.addEventListener("click", function () { switchTab(t); });
       var x = el("button", { type: "button", class: "ltx", "aria-label": "Close tab " + t.name }, "×"); x.addEventListener("click", function () { closeTab(t); });
@@ -118,8 +131,8 @@
     return runCode(c.code).then(function (out) { c.out = out; c.n = ++execCount; c.running = false; drawOne(c); return out; },
       function (e) { c.running = false; c.out = [{ t: "err", v: String(e && e.message || e) }]; drawOne(c); return c.out; });
   }
-  function drawCells() { var box = $("cellsbox"); box.textContent = ""; cells.forEach(function (c) { box.appendChild(cellNode(c)); }); }
-  function drawOne(c) { var old = document.querySelector("[data-cell='" + c.id + "']"); if (old) old.replaceWith(cellNode(c)); }
+  function drawCells() { persist(); var box = $("cellsbox"); box.textContent = ""; cells.forEach(function (c) { box.appendChild(cellNode(c)); }); }
+  function drawOne(c) { persist(); var old = document.querySelector("[data-cell='" + c.id + "']"); if (old) old.replaceWith(cellNode(c)); }
   function cellNode(c) {
     var i = cellById(c.id), w = el("div", { class: "lc" + (c.running ? " run" : ""), "data-cell": String(c.id) });
     var hd = el("div", { class: "lch" }); hd.appendChild(el("span", { class: "lcn" }, "[" + (c.running ? "*" : c.n || " ") + "]  cell " + (i + 1)));
@@ -129,7 +142,7 @@
     var db = el("button", { type: "button", class: "lcb", "aria-label": "Delete cell " + (i + 1) }, "Delete"); db.addEventListener("click", function () { cells.splice(cellById(c.id), 1); drawCells(); });
     acts.appendChild(rb); acts.appendChild(ab); acts.appendChild(db); hd.appendChild(acts); w.appendChild(hd);
     var ta = el("textarea", { class: "lct", spellcheck: "false", "aria-label": "Code, cell " + (i + 1) }); ta.value = c.code;
-    ta.addEventListener("input", function () { c.code = ta.value; autosize(ta); });
+    ta.addEventListener("input", function () { c.code = ta.value; autosize(ta); persist(); });
     ta.addEventListener("keydown", function (e) {
       if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); runCell(c).then(function () { var j = cellById(c.id); if (j === cells.length - 1) focusCell(addCell("", j + 1)); else focusCell(cells[j + 1]); }); }
       else if (e.key === "Tab") { e.preventDefault(); var s = ta.selectionStart; ta.value = ta.value.slice(0, s) + "    " + ta.value.slice(ta.selectionEnd); ta.selectionStart = ta.selectionEnd = s + 4; c.code = ta.value; } });
@@ -160,7 +173,7 @@
       return d.save({ filename: name, data: new Blob([data], { type: "application/json" }) }).then(function () { $("pymsg").textContent = "Saved " + name + "."; });
     }).catch(function (e) { $("pymsg").textContent = e && e.code === "declined" ? "Download cancelled." : "Download failed."; });
   });
-  newTab("Notebook 1", ["# df holds the data from the Data workspace\ndf.head()"]);
+  if (!restore()) newTab("Notebook 1", ["# df holds the data from the Data workspace\ndf.head()"]);
 
   // ---------- Claude ----------
   var turns = [], ctl = null, sampleP = null;
