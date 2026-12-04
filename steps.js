@@ -119,11 +119,11 @@
       [['Save CSV, then close', 'btn', function () { save('csv'); go(); }], ['Save Excel, then close', 'btn ghostb', function () { save('xlsx'); go(); }], ['Close without saving', 'dqb ghost', go], ['Cancel', 'dqb ghost', null]]);
   }
   function drawTabs() {
-    var B = $('datatabs'); if (!B) return;
-    B.innerHTML = tabs.map(function (x, i) { var un = x.steps.length - x.saved;
+    var html = '<p class="dtk">DATA</p>' + tabs.map(function (x, i) { var un = x.steps.length - x.saved;
       return '<div class="dtab' + (i === ai ? ' on' : '') + '" role="tab" aria-selected="' + (i === ai) + '"><button type="button" class="dtn" data-st="tab" data-i="' + i + '" title="' + esc(x.base.name) + '">' + (un ? '<i class="dtu" title="unsaved steps"></i>' : '') + esc(tabName(x)) + '<em>' + x.base.rows.length.toLocaleString('en-US') + ' × ' + x.base.head.length + (x.steps.length ? ' · ' + x.steps.length + (x.steps.length === 1 ? ' step' : ' steps') : '') + '</em></button>' +
         (tabs.length > 1 ? '<button type="button" class="dtx" data-st="tabx" data-i="' + i + '" aria-label="Close ' + esc(tabName(x)) + '" title="Close">×</button>' : '') + '</div>'; }).join('') +
-      '<button type="button" class="dtadd" data-st="tabadd" title="Open another data set in a new tab" aria-label="Add data">+</button>';
+      '<button type="button" class="dtadd" data-st="tabadd" title="Open another data set in a new tab">+ Add data</button>';
+    document.querySelectorAll('.datatabs').forEach(function (B) { B.innerHTML = html; });
   }
 
   // ---------- the bar ----------
@@ -163,7 +163,7 @@
         else if (a === 'pydl') download(new Blob([python()], { type: 'text/x-python' }), fileBase() + '_steps.py');
         else if (a === 'cont' && offer) { tabs = offer.tabs; tabs.forEach(function (x) { x.id = seq++; }); ai = Math.min(offer.ai || 0, tabs.length - 1); offer = null; pull(); load(cur()); draw(); }
         else if (a === 'tab') switchTo(+b.getAttribute('data-i')); else if (a === 'tabx') closeTab(+b.getAttribute('data-i'));
-        else if (a === 'tabadd') { var fi = $('s2file') || $('upfile'); if (fi) fi.click(); }
+        else if (a === 'tabadd') { var fi = b.closest('#sess2') ? $('s2file') : $('upfile'); if (fi) fi.click(); }
         else if (a === 'fresh') { offer = null; persist(); draw(); }
         return; }
       // any tool's own Save data button also counts as saved
