@@ -642,6 +642,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 @media screen and (max-width:900px){.dq-ed{grid-template-columns:1fr}}
 #sess2 .dsbox .lnk{color:var(--lg);text-align:left;padding:0;width:max-content}#sess2 .wsrow{grid-template-columns:300px 1fr}#sess2 .wsbtns{grid-column:1/-1;flex-wrap:wrap}
 #sess2 .wsbtns .btn[aria-expanded=true]{background:#fff;color:var(--ink);box-shadow:inset 0 -5px 0 var(--y)}
+.dq-new,.dqw td.dq-new{background:#EAF4FF}.dq-n{background:#EAF4FF;color:#0B5CAD;padding:2px 8px}.dq-t th.dq-tn{background:#0B5CAD}.dq-t td.dq-nw{background:#EAF4FF;color:#0B5CAD;font-weight:700}
 .dq-rng{font-size:12px;color:var(--g);white-space:normal!important}
 .dg-h{font-size:18px;font-weight:800;margin:22px 0 6px}.dg-h small{font-weight:500;font-size:13px;color:var(--g);margin-left:8px}
 .dg-note{font-size:13px;color:#4A4A56;margin:0 0 8px;line-height:1.5}
@@ -808,15 +809,9 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 <div class='dpfoot'><p id='rxmsg' class='err' role='alert'></p><button id='rxgo' type='button' class='btn' style='margin-left:auto'>Apply pattern →</button></div>
 </div>
 <div id='rxout' class='ciout' hidden aria-live='polite'></div>
-<div id='prpanel' class='dp prpanel' hidden>
-<div class='dpcol'><div class='dph'><p class='dpk'>1 · WHAT TO DO</p></div>
-<div class='dup-mode' role='group' aria-label='Encode or scale'><button id='pm-scale' type='button' class='on' aria-pressed='true'><b>Scale</b><span>Numerical features</span></button><button id='pm-encode' type='button' aria-pressed='false'><b>Encode</b><span>Categorical features</span></button></div>
-<p class='dpk' style='margin-top:12px'>METHOD</p><div id='prmethods' class='pr-methods'></div>
-<p class='muted cilvh'>Data: <b id='prdsname'>–</b></p></div>
-<div class='dpcol'><div class='dph'><p id='prk' class='dpk'>2 · NUMERICAL FEATURES</p><div class='dpa'><button id='prall' type='button' class='lnk'>Select all</button><button id='prnone' type='button' class='lnk'>Clear</button></div></div>
-<input id='prsearch' type='search' class='dps' placeholder='Search features…' aria-label='Search features'>
-<div id='prlist' class='chks'></div></div>
-<div class='dpfoot'><p id='prcount' class='muted'></p><p id='prmsg' class='err' role='alert'></p><button id='prgo' type='button' class='btn' style='margin-left:auto'>Add scaled features →</button></div>
+<div id='prpanel' class='dp dq2' hidden>
+<div class='dq2top'><p class='dpk'>ENCODING &amp; SCALING</p><div class='dqtabs' role='tablist'><button id='pm-encode' type='button' role='tab' class='dqt on' aria-selected='true'>Encoding</button><button id='pm-scale' type='button' role='tab' class='dqt' aria-selected='false'>Scaling</button></div>
+<p class='muted dq2ds'>Data: <b id='prdsname'>–</b></p><div id='prwork'></div></div>
 </div>
 <div id='prout' class='ciout prout' hidden aria-live='polite'></div>
 </div>
@@ -853,7 +848,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   var m=/^#session-([1-6])$/.exec(location.hash);if(m&&m[1]!=="1")show(+m[1]);
 })();
 </script>
-<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1795731672'></script><script src='hero.js?v=1796343000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1795731672'></script><script src='lab.js?v=1795731672'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796341000'></script><script src='dup.js?v=1796343000'></script><script src='prep.js?v=1796344000'></script><script src='quality.js?v=1796366000'></script><script src='regex.js?v=1796349000'></script><script>
+<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1795731672'></script><script src='hero.js?v=1796343000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1795731672'></script><script src='lab.js?v=1795731672'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796341000'></script><script src='dup.js?v=1796343000'></script><script src='prep.js?v=1796368000'></script><script src='quality.js?v=1796366000'></script><script src='regex.js?v=1796349000'></script><script>
 /* Session 2 tools: one at a time. Opening a tool closes the other tools and their results, so the new one is not added below. */
 (function () {
   var box = document.querySelector('#sess2 .wsbtns'); if (!box) return;
