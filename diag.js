@@ -210,11 +210,11 @@
       var L = level(r), pos = Math.max(0.02, L.pos) * 100, inside = pos > 24, th = r.kind === 'chi' ? ['0.10', '0.15'] : ['0.30', '0.70'];
       var lab = effName(r) + ' = ' + f(r.effect, 2);
       h += '<tr' + (r.p < 0.05 ? '' : ' class="off"') + ' title="p ' + (r.p < 0.001 ? '< 0.001' : '= ' + f(r.p, 3)) + '"><td class="dg-f">' + esc(r.name) + '</td><td class="dg-tn">' + r.test + '</td>' +
-        (r.kind === 'anova' ? '<td class="dg-sc dg-an">F = ' + f(r.F, 2) + ' · p ' + (r.p < 0.001 ? '&lt; 0.001' : '= ' + f(r.p, 3)) + '</td>' :
+        (r.kind === 'anova' ? '<td class="dg-sc dg-an">F = ' + f(r.F, 2) + '</td>' :
         '<td class="dg-sc"><div class="dg-trk"><i style="width:' + pos.toFixed(1) + '%;background:' + L.col + '">' + (inside ? '<b>' + lab + '</b>' : '') + '</i>' +
         (inside ? '' : '<b class="out" style="left:calc(' + pos.toFixed(1) + '% + 8px)">' + lab + '</b>') +
         '<em class="tk' + (pos > 33.4 ? ' in' : '') + '" style="left:33.33%">' + th[0] + '</em><em class="tk' + (pos > 66.7 ? ' in' : '') + '" style="left:66.67%">' + th[1] + '</em></div></td>') +
-        '<td data-noi18n>' + (r.p < 0.05 ? '<span class="dg-badge ok"><i></i>' + bi('Important', 'Vacib') + '</span>' : '<span class="dg-badge no"><i></i>' + bi('Not important', 'Vacib deyil') + '</span>') + '</td></tr>';
+        '<td data-noi18n>' + (r.p < 0.05 ? '<span class="dg-badge ok"><i></i>' + bi('Important', 'Vacib') + '</span>' : '<span class="dg-badge no"><i></i>' + bi('Not important', 'Vacib deyil') + '</span>') + '<span class="dg-pv">p ' + (r.p < 0.001 ? '&lt; 0.001' : '= ' + f(r.p, 3)) + '</span></td></tr>';
     });
     h += '</tbody></table>';
     h += '</div>';
