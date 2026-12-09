@@ -50,7 +50,7 @@
     if (S.featsFor !== S.target) resetFeats();
     else { var L = ML.leaks(table().head, table().rows, S.target); S.leaks = L; cs.forEach(function (c) { if (c.name !== S.target && !(c.name in S.feats)) S.feats[c.name] = !L[c.name]; }); }
     var task = taskOf(), tc = cs.filter(function (c) { return c.name === S.target; })[0];
-    var h = '<div class="dpcol"><div class="dph"><p class="dpk">1 · TARGET</p></div><select id="s3target" class="dgsel" aria-label="Target">' +
+    var h = '<div class="dpcol"><div class="dph"><p class="dpk">TARGET</p></div><select id="s3target" class="dgsel" aria-label="Target">' +
       cs.map(function (c) { return '<option' + (c.name === S.target ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>';
     if (task === 'reg') h += '<p class="ml-task"><b>Numerical target</b> · ' + tc.k + ' different values → <b>Regression models</b></p>';
     else {
@@ -58,10 +58,10 @@
       h += '<p class="ml-task"><b>Categorical target</b> · ' + L.length + ' classes (' + esc(L.slice(0, 6).join(', ')) + (L.length > 6 ? ' …' : '') + ') → <b>Classification models</b></p>';
       if (task === 'bin') h += '<label class="ml-inl">Positive class <select id="s3pos">' + L.map(function (v) { return '<option' + (v === S.pos ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select></label><p class="muted ml-hint">The class you want to find (e.g. Attrition = Yes). Precision, Recall, ROC and the probability column use it.</p>';
     }
-    h += '<div class="dph" style="margin-top:16px"><p class="dpk">3 · PARTITION</p></div><div class="ml-part"><label>Training <input id="s3train" type="number" min="50" max="95" step="5" value="' + S.train + '"> %</label><span>Testing <b id="s3test">' + (100 - S.train) + '</b> %</span><label>Seed <input id="s3seed" type="number" min="0" step="1" value="' + S.seed + '"></label></div>' +
+    h += '<div class="dph" style="margin-top:16px"><p class="dpk">PARTITION</p></div><div class="ml-part"><label>Training <input id="s3train" type="number" min="50" max="95" step="5" value="' + S.train + '"> %</label><span>Testing <b id="s3test">' + (100 - S.train) + '</b> %</span><label>Seed <input id="s3seed" type="number" min="0" step="1" value="' + S.seed + '"></label></div>' +
       '<p class="muted ml-hint">Models learn on the Training rows and are checked on the Testing rows they never saw (SPSS: Partition node). The same seed gives the same split.</p></div>';
     var fs = cs.filter(function (c) { return c.name !== S.target; });
-    h += '<div class="dpcol"><div class="dph"><p class="dpk">2 · FEATURES (INPUTS)</p><div class="dpa"><button type="button" class="lnk" data-fs="all">Select all</button><button type="button" class="lnk" data-fs="none">Clear</button></div></div>' +
+    h += '<div class="dpcol"><div class="dph"><p class="dpk">FEATURES (INPUTS)</p><div class="dpa"><button type="button" class="lnk" data-fs="all">Select all</button><button type="button" class="lnk" data-fs="none">Clear</button></div></div>' +
       '<input id="s3fsearch" type="search" class="dps" placeholder="Search features…" aria-label="Search features"><div id="s3flist" class="chks">' +
       fs.map(function (c) { var lk = S.leaks[c.name]; return '<label' + (lk ? ' class="ml-leak" title="Left out: ' + esc(lk) + '"' : '') + '><input type="checkbox" value="' + esc(c.name) + '"' + (S.feats[c.name] ? ' checked' : '') + '><span>' + esc(c.name) + '</span>' + (c.numeric ? '' : '<em>cat</em>') + (lk ? '<em class="lk">leaks target</em>' : '') + '</label>'; }).join('') + '</div>';
     var nl = Object.keys(S.leaks).length;
@@ -182,7 +182,7 @@
     if (!S.allSel || S.allSelFor !== task) { S.allSel = {}; A.forEach(function (a) { S.allSel[a.id] = true; }); S.allSelFor = task; }
     var h = '<div class="ml-two"><div><p class="dpk">' + (task === 'reg' ? 'REGRESSION MODELS' : 'CLASSIFICATION MODELS') + ' TO BUILD · ' + A.length + '</p><div class="chks ml-allc">' +
       A.map(function (a) { return '<label><input type="checkbox" data-all="' + a.id + '"' + (S.allSel[a.id] ? ' checked' : '') + '><span>' + esc(a.name) + '</span></label>'; }).join('') +
-      '</div><p class="muted ml-hint">Each model uses its default options (SPSS: Auto Classifier / Auto Numeric). Change one in Build a model to tune it.</p></div>' +
+      '</div><p class="muted ml-hint">Each model uses its default options (SPSS: Auto Classifier / Auto Numeric). Change one in step 4 to tune it.</p></div>' +
       '<div><p class="dpk">RANK BY</p><div class="dq-seg ml-rank" role="radiogroup">' + R.map(function (r) { return '<button type="button" data-rank="' + r[0] + '" class="' + (S.rankBy === r[0] ? 'on' : '') + '"><b>' + r[1] + '</b><span>' + (r[2] ? 'higher is better' : 'lower is better') + '</span></button>'; }).join('') + '</div>' +
       '<p class="dpk" style="margin-top:14px">ON THE PARTITION</p><div class="dq-seg ml-on"><button type="button" data-on="test" class="' + (S.rankOn === 'test' ? 'on' : '') + '"><b>Testing</b><span>new data · use this</span></button><button type="button" data-on="train" class="' + (S.rankOn === 'train' ? 'on' : '') + '"><b>Training</b><span>shows overfitting</span></button></div></div></div>';
     h += '<div class="dpfoot"><p id="allmsg" class="err" role="alert"></p><button id="allgo" type="button" class="btn" style="margin-left:auto">Build all models →</button></div>';
@@ -320,15 +320,18 @@
   }
 
   // ---------- tools: open one at a time ----------
-  var TOOLS = { mbbtn: ['mbpanel', 'mbout'], allbtn: ['allpanel', 'allout'], ensbtn: ['enspanel', 'ensout'], evbtn: ['evpanel', 'evout'] };
+  var TOOLS = { mbbtn: ['mbpanel', 'mbout'], ensbtn: ['enspanel', 'ensout'], evbtn: ['evpanel', 'evout'] };
+  // Build a model shows four steps: 1 Prepare data · 2 Target, features, partition · 3 Compare all models · 4 Choose an algorithm
+  var MBX = ['mbh1', 'appanel', 'mbh2', 'mbh3', 'allpanel', 'mbh4'];
   function openTool(id) {
     Object.keys(TOOLS).forEach(function (k) { var on = k === id && $(TOOLS[k][0]).hidden; $(k).setAttribute('aria-expanded', on ? 'true' : 'false'); $(TOOLS[k][0]).hidden = !on; if (!on) $(TOOLS[k][1]).hidden = true; });
     var any = !$(TOOLS[id][0]).hidden; $('s3setup').hidden = !any || id === 'evbtn';
+    var mb = !$('mbpanel').hidden; MBX.forEach(function (k) { if ($(k)) $(k).hidden = !mb; }); if (!mb) $('allout').hidden = true;
     if (!any) return;
     if (id !== 'evbtn') renderSetup();
     refreshTools();
-    if (id === 'allbtn' && ALL && ALL.target === S.target) renderRank();
-    setTimeout(function () { ($(id === 'evbtn' ? 'evpanel' : 's3setup')).scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 30);
+    if (id === 'mbbtn' && ALL && ALL.target === S.target) renderRank();
+    setTimeout(function () { ($(id === 'evbtn' ? 'evpanel' : id === 'mbbtn' ? 'mbh1' : 's3setup')).scrollIntoView({ behavior: 'smooth', block: id === 'mbbtn' ? 'start' : 'nearest' }); }, 30);
   }
   function refreshTools() {
     if (!$('mbpanel').hidden) renderBuild();

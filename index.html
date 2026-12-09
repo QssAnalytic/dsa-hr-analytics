@@ -641,7 +641,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 .ml-hint{font-size:12.5px;line-height:1.5;margin:6px 0 0}
 .ml-part{display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-size:14px}.ml-part input{width:72px;font:inherit;padding:6px 8px;border:1.5px solid #C9C9D3;margin:0 4px}
 .ml-leak span{color:#9A9AA8;text-decoration:line-through}.chks label em{font-style:normal;font-size:11px;color:var(--g);margin-left:6px;border:1px solid #D6D6E0;padding:0 5px}.chks label em.lk{color:#C0283E;border-color:#F0B4BE}
-.ml-panel{display:block}.ml-two{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.ml-panel{display:block}.mlstep{display:flex;align-items:center;gap:12px;margin:34px 0 0;font-size:20px;color:#fff}.mlstep[hidden]{display:none}.mlstep i{font-style:normal;display:inline-flex;width:30px;height:30px;border-radius:50%;background:var(--y);color:var(--ink);align-items:center;justify-content:center;font-size:15px;font-weight:800}.mlstep small{font-size:13px;font-weight:400;color:#A8A8B6}.ml-two{display:grid;grid-template-columns:1fr 1fr;gap:26px}
 .ml-grp.off{opacity:.45}.ml-grp.off .ml-algos button{cursor:not-allowed}
 .ml-algos button:disabled{cursor:not-allowed;background:#F6F6FA}
 .ml-opt{margin-top:6px}.ml-prm{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end;margin:6px 0}.ml-prm label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--g);font-weight:600}
@@ -881,15 +881,20 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 <div class='wsrow'>
 <label id='s3drop' class='upt' for='s3file'><b>⬆ Upload CSV / Excel</b><span>or drop a file here</span><input id='s3file' type='file' accept='.csv,.xlsx,.tsv,.txt'></label>
 <div class='dsbox'><p class='dsk'>CURRENT DATA</p><p id='s3dsname' class='dsn'>–</p><button id='s3sample' type='button' class='lnk'>Use HR sample data</button></div>
-<div class='wsbtns'><div class='wsg'><p class='wsgk'>MODEL BUILDING</p><div class='wsgb'><button id='mbbtn' type='button' class='btn' aria-expanded='false' aria-controls='mbpanel'>Build a model</button><button id='allbtn' type='button' class='btn' aria-expanded='false' aria-controls='allpanel'>All models</button><button id='ensbtn' type='button' class='btn' aria-expanded='false' aria-controls='enspanel'>Ensemble learning</button></div></div><div class='wsg'><p class='wsgk'>EVALUATION</p><div class='wsgb'><button id='evbtn' type='button' class='btn' aria-expanded='false' aria-controls='evpanel'>Evaluate</button></div></div></div>
+<div class='wsbtns'><div class='wsg'><p class='wsgk'>MODEL BUILDING</p><div class='wsgb'><button id='mbbtn' type='button' class='btn' aria-expanded='false' aria-controls='mbpanel'>Build a model</button><button id='ensbtn' type='button' class='btn' aria-expanded='false' aria-controls='enspanel'>Ensemble learning</button></div></div><div class='wsg'><p class='wsgk'>EVALUATION</p><div class='wsgb'><button id='evbtn' type='button' class='btn' aria-expanded='false' aria-controls='evpanel'>Evaluate</button></div></div></div>
 </div>
 <p id='s3msg' class='upmsg2' role='status'></p>
 <div id='stepslot3'></div>
+<h3 id='mbh1' class='mlstep' hidden><i>1</i>Prepare data <small>automatic data preparation · each stage is a Data step</small></h3>
+<div id='appanel' class='dp ap-panel' hidden><div id='apwork'></div></div>
+<h3 id='mbh2' class='mlstep' hidden><i>2</i>Target, features and partition</h3>
 <div id='s3setup' class='dp ml-setup' hidden></div>
-<div id='mbpanel' class='dp ml-panel' hidden><div id='mbwork'></div></div>
-<div id='mbout' class='ciout' hidden aria-live='polite'></div>
+<h3 id='mbh3' class='mlstep' hidden><i>3</i>Compare all models <small>every algorithm for this target, ranked</small></h3>
 <div id='allpanel' class='dp ml-panel' hidden><div id='allwork'></div></div>
 <div id='allout' class='ciout' hidden aria-live='polite'></div>
+<h3 id='mbh4' class='mlstep' hidden><i>4</i>Choose an algorithm and predict</h3>
+<div id='mbpanel' class='dp ml-panel' hidden><div id='mbwork'></div></div>
+<div id='mbout' class='ciout' hidden aria-live='polite'></div>
 <div id='enspanel' class='dp ml-panel' hidden><div id='enswork'></div></div>
 <div id='ensout' class='ciout' hidden aria-live='polite'></div>
 <div id='evpanel' class='dp ml-panel' hidden><div id='evwork'></div></div>
@@ -928,7 +933,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   var m=/^#session-([1-6])$/.exec(location.hash);if(m&&m[1]!=="1")show(+m[1]);
 })();
 </script>
-<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796369000'></script><script src='steps.js?v=1796484000'></script><script src='ml.js?v=1796484000'></script><script src='s3.js?v=1796484000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796429000'></script><script src='lab.js?v=1796376000'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796428700'></script><script src='dup.js?v=1796373000'></script><script src='prep.js?v=1796429600'></script><script src='quality.js?v=1796429600'></script><script src='s2code.js?v=1796428300'></script><script>
+<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796369000'></script><script src='steps.js?v=1796484000'></script><script src='ml.js?v=1796484000'></script><script src='s3.js?v=1796845000'></script><script src='autoprep.js?v=1796845000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796429000'></script><script src='lab.js?v=1796376000'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796428700'></script><script src='dup.js?v=1796373000'></script><script src='prep.js?v=1796429600'></script><script src='quality.js?v=1796429600'></script><script src='s2code.js?v=1796428300'></script><script>
 /* Session 2 tools: one at a time. Opening a tool closes the other tools and their results, so the new one is not added below. */
 (function () {
   var box = document.querySelector('#sess2 .wsbtns'); if (!box) return;
