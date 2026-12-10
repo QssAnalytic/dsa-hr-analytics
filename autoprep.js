@@ -270,14 +270,67 @@
     s = rep.rep || { items: [] };
     var mx = s.items.length ? s.items[0].s || 1 : 1;
     h += sec(4, 'Feature report · target ' + (target || ''), (st.rep || {}).msg, s.items.length ? '<p class="muted">Measure: ' + esc(s.measure) + '. Strong features first; below 0.10 the link is weak.</p><div class="ap-bars">' +
-      s.items.slice(0, 15).map(function (o) { return '<div class="ap-bar"><span>' + esc(o.name) + '</span><i style="width:' + Math.max(2, o.s / mx * 100).toFixed(0) + '%" class="' + (o.s >= 0.1 ? '' : 'weak') + '"></i><b>' + o.s.toFixed(3) + '</b></div>'; }).join('') + '</div>' +
-      (s.items.length > 15 ? '<p class="muted">… and ' + (s.items.length - 15) + ' more features.</p>' : '') : '<p class="muted">No report yet.</p>');
+      s.items.map(function (o) { return '<div class="ap-bar"><span>' + esc(o.name) + '</span><i style="width:' + Math.max(2, o.s / mx * 100).toFixed(0) + '%" class="' + (o.s >= 0.1 ? '' : 'weak') + '"></i><b>' + o.s.toFixed(3) + '</b></div>'; }).join('') + '</div>' +
+      '' : '<p class="muted">No report yet.</p>');
     var M = $('apmodal'); if (!M) { M = document.createElement('div'); M.id = 'apmodal'; M.className = 'st-modal'; document.body.appendChild(M); }
-    M.innerHTML = '<div class="st-box ap-box" role="dialog" aria-modal="true" aria-labelledby="aptitle"><h3 id="aptitle">Preparation report</h3><p class="muted">' + esc(site().table().name) + ' · ' + site().table().rows.length.toLocaleString('en-US') + ' rows × ' + site().table().head.length + ' columns</p>' + h +
+    M.innerHTML = '<div class="st-box ap-box" role="dialog" aria-modal="true" aria-labelledby="aptitle"><div class="ap-rh"><h3 id="aptitle">Preparation report</h3><span><button type="button" class="btn" data-pdf>⬇ Download PDF</button><button type="button" class="btn ap-open" data-add>+ Add to report</button></span></div><p id="apmsg" class="muted" role="status"></p><p class="muted">' + esc(site().table().name) + ' · ' + site().table().rows.length.toLocaleString('en-US') + ' rows × ' + site().table().head.length + ' columns</p>' + h +
       '<div class="st-mb"><button type="button" class="btn" data-x>Close</button></div></div>';
     M.hidden = false; M.querySelector('[data-x]').focus({ preventScroll: true }); M.querySelector('.ap-box').scrollTop = 0;
-    M.onclick = function (e) { if (e.target === M || e.target.closest('[data-x]')) M.hidden = true; };
+    M.onclick = function (e) {
+      if (e.target.closest('[data-pdf]')) return downloadPdf();
+      if (e.target.closest('[data-add]')) return addToReport(e.target.closest('[data-add]'));
+      if (e.target === M || e.target.closest('[data-x]')) M.hidden = true; };
     M.onkeydown = function (e) { if (e.key === 'Escape') M.hidden = true; };
+  }
+
+  // ---------- report as data: PDF and the site's Report ----------
+  function sections() {
+    var out = [], s;
+    s = rep.gen || { items: [] };
+    out.push({ t: '1 · Feature generation', m: (st.gen || {}).msg, rows: s.items.map(function (o) { return [o.name, o.how, o.why]; }), head: ['New column', 'Formula', 'Why'] });
+    s = rep.dq || { dups: 0, dropped: [], miss: [], out: [] };
+    out.push({ t: '2 · Data quality', m: (st.dq || {}).msg, head: ['Task', 'Column', 'What changed'],
+      rows: [['Duplicate rows', '—', s.dups + ' removed']].concat(s.dropped.map(function (o) { return ['Column removed', o.name, o.why]; }), s.miss.map(function (o) { return ['Missing values', o.name, o.n + ' → ' + o.how]; }), s.out.map(function (o) { return ['Outliers (IQR)', o.name, o.n + ' ' + o.how]; })) });
+    s = rep.scale || { items: [] };
+    out.push({ t: '3 · Scaling · z-score', m: (st.scale || {}).msg, head: ['Feature', 'Mean and std'], rows: s.items.map(function (o) { return [o.name, o.how]; }) });
+    s = rep.enc || { items: [] };
+    out.push({ t: '4 · Encoding', m: (st.enc || {}).msg, head: ['Feature', 'Encoding'], rows: s.items.map(function (o) { return [o.name, o.how]; }) });
+    s = rep.rep || { items: [] };
+    out.push({ t: '5 · Feature report · target ' + (target || ''), m: ((st.rep || {}).msg || '') + (s.measure ? ' · ' + s.measure : ''), head: ['#', 'Feature', 'Link'], rows: s.items.map(function (o, i) { return [String(i + 1), o.name, o.s.toFixed(3)]; }) });
+    return out;
+  }
+  function downloadPdf() {
+    var PZ = window.HRPdfZip, msg = $('apmsg'); if (!PZ || !PZ.PDF) { msg.textContent = 'PDF is not available here.'; return; }
+    var P = new PZ.PDF(595, 842), G = '#747480', INK = '#2E2E38', t = site().table(), y = 0;
+    function np() { P.page(); P.rect(0, 0, 595, 6, '#FFE600'); P.text(48, 820, 'Data Science Academy · Preparation report · ' + t.name, 8, { color: G }); y = 54; }
+    np(); P.text(48, y, 'Preparation report', 22, { bold: true }); y += 22; P.text(48, y, t.name + ' · ' + t.rows.length + ' rows × ' + t.head.length + ' columns · target ' + (target || ''), 10, { color: G }); y += 24;
+    sections().forEach(function (sec) {
+      if (y > 720) np(); P.text(48, y, sec.t, 13, { bold: true }); y += 15; if (sec.m) { P.text(48, y, sec.m, 9, { color: G, maxw: 499 }); y += 14; }
+      var rows = sec.rows.length ? sec.rows : [['Nothing to change'].concat(sec.head.slice(1).map(function () { return ''; }))], cw = 499 / sec.head.length, rh = 13;
+      if (y > 780) np(); P.rect(48, y, 499, rh, INK); sec.head.forEach(function (h, j) { P.text(52 + j * cw, y + 9, h, 7.5, { color: '#FFFFFF', bold: true, maxw: cw - 6 }); }); y += rh;
+      rows.forEach(function (r, i) { if (y > 790) { np(); } if (i % 2) P.rect(48, y, 499, rh, '#F4F4F8'); r.forEach(function (v, j) { P.text(52 + j * cw, y + 9, String(v), 7.5, { maxw: cw - 6 }); }); y += rh; });
+      y += 16; });
+    var bytes = P.output(), u = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), a = document.createElement('a');
+    a.href = u; a.download = t.name.replace(/\.(csv|xlsx|tsv|txt)$/i, '') + '_preparation_report.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+    msg.textContent = 'Downloaded ' + a.download;
+  }
+  function addToReport(b) {
+    var R = window.HRReport, msg = $('apmsg'); if (!R || !R.add) { msg.textContent = 'The report is not available here.'; return; }
+    var secs = sections(), rows = [];
+    secs.slice(0, 4).forEach(function (sec) { sec.rows.forEach(function (r) { rows.push([sec.t.replace(/^\d · /, ''), r[0], r.slice(1).join(' · ')]); }); });
+    var fr = (rep.rep || { items: [] }).items;
+    R.add({ kind: 'prep', title: 'Automatic data preparation', sub: site().table().name + ' · target ' + (target || ''), table: { head: ['Stage', 'Column', 'What changed'], rows: rows },
+      svg: fr.length ? barSvg(fr.slice(0, 20)) : null, note: secs.map(function (s) { return s.t + ': ' + (s.m || ''); }).join(' · ') });
+    b.textContent = '✓ Added to report'; msg.textContent = 'Added to the report (top menu › Report).';
+  }
+  function barSvg(arr) {
+    var W = 520, rh = 22, H = arr.length * rh + 20, L = 170, mx = arr[0].s || 1, NS = 'http://www.w3.org/2000/svg';
+    var s = "<svg xmlns='" + NS + "' viewBox='0 0 " + W + ' ' + H + "' width='" + W + "' height='" + H + "'>";
+    arr.forEach(function (o, i) { var y = 10 + i * rh, w = (W - L - 70) * o.s / mx;
+      s += "<text x='" + (L - 8) + "' y='" + (y + 14) + "' text-anchor='end' font-size='12' font-family='Helvetica, Arial, sans-serif' fill='#2E2E38'>" + esc(o.name.length > 24 ? o.name.slice(0, 23) + '…' : o.name) + '</text>';
+      s += "<rect x='" + L + "' y='" + (y + 3) + "' width='" + Math.max(2, w).toFixed(1) + "' height='15' rx='2' fill='" + (o.s >= 0.1 ? '#188CE5' : '#C4C4CD') + "'/>";
+      s += "<text x='" + (L + w + 6).toFixed(1) + "' y='" + (y + 14) + "' font-size='11' font-family='Helvetica, Arial, sans-serif' fill='#2E2E38'>" + o.s.toFixed(3) + '</text>'; });
+    return s + '</svg>';
   }
 
   function css() {
@@ -292,7 +345,7 @@
       '.ap-st.done{background:#E3F4EC;border-color:#1F9D57}.ap-st.done .ap-ck,.ap-ck.ok{background:#1F9D57;border-color:#1F9D57;color:#fff}.ap-st.done small{color:#17663B}' +
       '.ap-done{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding:14px 18px;background:#E3F4EC;border-left:6px solid #1F9D57}.ap-done p{margin:0}.ap-done .ap-db{display:flex;gap:10px}.ap-open{background:#fff;color:var(--ink);border:2px solid var(--ink)}' +
       '.ap-ok{display:inline-flex;width:22px;height:22px;border-radius:50%;background:#1F9D57;color:#fff;align-items:center;justify-content:center;font-size:13px;margin-right:8px}.ap-hint{margin:12px 0 0}' +
-      '.ap-box{max-width:760px;max-height:86vh;overflow:auto}.ap-rs{border-top:1px solid #E6E6EC;padding:12px 0}.ap-rs h4{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px}.ap-rs h4 small{font-weight:400;color:var(--g)}' +
+      '.ap-box{max-width:760px;max-height:86vh;overflow:auto}.ap-rh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.ap-rh h3{margin:0}.ap-rh span{display:flex;gap:8px}.ap-rs{border-top:1px solid #E6E6EC;padding:12px 0}.ap-rs h4{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px}.ap-rs h4 small{font-weight:400;color:var(--g)}' +
       '.ap-rs ul{margin:4px 0 8px 18px;padding:0;font-size:14px}.ap-rs p{margin:6px 0;font-size:14px}.ap-bars{display:flex;flex-direction:column;gap:5px}' +
       '.ap-bar{display:grid;grid-template-columns:190px 1fr 56px;align-items:center;gap:10px;font-size:13px}.ap-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ap-bar i{display:block;height:12px;background:var(--blue)}.ap-bar i.weak{background:var(--lg)}.ap-bar b{text-align:right}' +
       '@media screen and (max-width:900px){.ap-arr{display:none}.ap-st{min-width:45%}}';

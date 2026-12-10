@@ -211,5 +211,5 @@
   $("repback").addEventListener("click", function () { repOn = false; document.body.classList.remove("reportmode"); window.scrollTo(0, repY); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && repOn) $("repback").click(); });
   load(); var was = ""; try { was = localStorage.getItem(KEY + "-on") || ""; } catch (x) {} setOn(!!was); draw(); mode();
-  window.HRReport = { items: function () { return items; }, reportPdf: function () { return images().then(reportPdf); }, slidesPdf: function () { return images().then(slidesPdf); }, rule: ruleInsight };
+  window.HRReport = { add: function (it) { it.id = seq++; it.dataset = SITE.dsName(); it.added = Date.now(); items.push(it); save(); draw(); return items.length; }, items: function () { return items; }, reportPdf: function () { return images().then(reportPdf); }, slidesPdf: function () { return images().then(slidesPdf); }, rule: ruleInsight };
 })();
