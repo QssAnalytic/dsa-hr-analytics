@@ -48,7 +48,7 @@
     var cs = info().filter(usable);
     if (!S.target || !cs.some(function (c) { return c.name === S.target; })) { S.target = defaultTarget(cs); S.featsFor = null; }
     if (S.featsFor !== S.target) resetFeats();
-    else { var L = ML.leaks(table().head, table().rows, S.target); S.leaks = L; cs.forEach(function (c) { if (c.name !== S.target && !(c.name in S.feats)) S.feats[c.name] = !L[c.name]; }); }
+    else { var L = ML.leaks(table().head, table().rows, S.target); S.leaks = L; var now = {}; cs.forEach(function (c) { if (c.name !== S.target) now[c.name] = c.name in S.feats ? S.feats[c.name] : !L[c.name]; }); S.feats = now; }
     var task = taskOf(), tc = cs.filter(function (c) { return c.name === S.target; })[0];
     var h = '<div class="dpcol"><div class="dph"><p class="dpk">TARGET</p></div><select id="s3target" class="dgsel" aria-label="Target">' +
       cs.map(function (c) { return '<option' + (c.name === S.target ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>';

@@ -440,7 +440,7 @@
     { id: 'ada', name: 'AdaBoost', short: 'Ada', for: 'cls', desc: 'weak trees, misclassified rows get more weight', params: [{ k: 'nTrees', label: 'Number of trees', def: 50, min: 5, max: 500, step: 5 }, { k: 'lr', label: 'Learning rate', def: 1, min: 0.01, max: 2, step: 0.05 }, { k: 'maxDepth', label: 'Tree depth', def: 1, min: 1, max: 5, step: 1 }] },
     { id: 'knn', name: 'K-Nearest Neighbors', short: 'KNN', for: 'both', desc: 'the k most similar rows decide', params: [{ k: 'k', label: 'k (neighbours)', def: 7, min: 1, max: 100, step: 1 }, { k: 'weights', label: 'Weights', def: 'uniform', opts: ['uniform', 'distance'] }] },
     { id: 'nb', name: 'Naive Bayes', short: 'NB', for: 'cls', desc: 'Bayes rule, features assumed independent', params: [] },
-    { id: 'svm', name: 'Support Vector Machine (linear)', short: 'SVM', for: 'both', desc: 'widest margin between the classes', params: [{ k: 'C', label: 'C (1 / penalty)', def: 1, min: 0.001, max: 1000, step: 0.1 }, { k: 'epochs', label: 'Training passes', def: 40, min: 5, max: 200, step: 5 }] }
+    { id: 'svm', name: 'Support Vector Machine (linear)', short: 'SVM', for: 'both', desc: 'widest margin between the classes · regression (SVR): ε-tube around the line', params: [{ k: 'C', label: 'C (1 / penalty)', def: 1, min: 0.001, max: 1000, step: 0.1 }, { k: 'epochs', label: 'Training passes', def: 40, min: 5, max: 200, step: 5 }] }
   ];
   function algosFor(task) { var t = task === 'reg' ? 'reg' : 'cls'; return ALGOS.filter(function (a) { return a.for === t || a.for === 'both'; }); }
   function algo(id) { return ALGOS.filter(function (a) { return a.id === id; })[0]; }
