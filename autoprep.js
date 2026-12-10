@@ -28,7 +28,7 @@
     { id: 'enc', name: 'Encoding', sub: '0/1 · one-hot · label' },
     { id: 'rep', name: 'Feature report', sub: 'features ranked by link with the target' }
   ];
-  var st = {}, rep = {}, target = null, running = false, mine = false, dataName = '';
+  var st = {}, rep = {}, target = null, running = false, mine = false, dataName = '', orig = null, prepFor = null, note = '';
   function reset() { st = {}; rep = {}; }
 
   // ---------- table helpers ----------
@@ -221,6 +221,10 @@
     if (target && L.indexOf(target) >= 0) return target;
     return (target = L.indexOf('Attrition') >= 0 ? 'Attrition' : L[L.length - 1]);
   }
+  function newTarget(v) {
+    var was = prepFor; target = v; reset();
+    if (orig && was && was !== v) { restore('target changed to ' + v); note = 'The data was prepared for target ' + was + ', so ' + v + ' may have been scaled or used to make new features. The data went back to the version before preparation: prepare it again for ' + v + '.'; prepFor = null; }
+  }
   function render() {
     var box = $('apwork'); if (!box || !site()) return;
     pickTarget();
@@ -235,10 +239,18 @@
     }).join('<span class="ap-arr" aria-hidden="true">›</span>') + '</div>';
     if (all) h += '<div class="ap-done"><p><span class="ap-ok">✓</span><b>Data prepared</b> · ' + t.rows.length.toLocaleString('en-US') + ' rows × ' + t.head.length + ' columns · target <b>' + esc(target) + '</b> · every change is a step in Data steps above</p>' +
       '<span class="ap-db"><button id="aprep" type="button" class="btn">Preparation report</button><button id="apopen" type="button" class="btn ap-open">Open prepared data</button></span></div>';
-    else h += '<p class="muted ap-hint">Click <b>Prepare data automatically</b> to run all five stages, or click one stage to run only that one. Each change is added to Data steps, so you can undo it.</p>';
+    else h += (note ? '<p class="ap-note">' + esc(note) + '</p>' : '') + '<p class="muted ap-hint">Click <b>Prepare data automatically</b> to run all five stages, or click one stage to run only that one. Each change is added to Data steps, so you can undo it.</p>';
     box.innerHTML = h;
   }
+  function snapT() { var t = site().table(); return { head: t.head.slice(), rows: t.rows.map(function (r) { return r.slice(); }), name: t.name }; }
+  // the data before preparation: preparing for another target starts again from it (a scaled target or a feature made from it would leak)
+  function restore(why) {
+    if (!orig) return; var o = orig;
+    mine = true; try { site().replace([o.head].concat(o.rows.map(function (r) { return r.slice(); })), o.name, { tool: 'Restore', label: 'Auto · back to the data before preparation (' + why + ')' }); } finally { mine = false; }
+  }
   function runStage(id, cb) {
+    if (!orig) { orig = snapT(); }
+    prepFor = target; note = '';
     st[id] = { run: true }; render();
     later(function () {
       var msg; try { msg = RUN[id](); st[id] = { done: true, msg: msg }; } catch (e) { st[id] = { msg: 'error: ' + e.message }; }
@@ -246,7 +258,7 @@
     }, 400);
   }
   function runAll() {
-    if (running) return; reset(); running = true; var i = 0;
+    if (running) return; if (orig && Object.keys(st).length) restore('prepare again'); reset(); running = true; var i = 0;
     (function next() { if (i >= STAGES.length) { running = false; render(); return; } runStage(STAGES[i++].id, next); })();
   }
 
@@ -348,6 +360,7 @@
       '.ap-box{max-width:760px;max-height:86vh;overflow:auto}.ap-rh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.ap-rh h3{margin:0}.ap-rh span{display:flex;gap:8px}.ap-rs{border-top:1px solid #E6E6EC;padding:12px 0}.ap-rs h4{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px}.ap-rs h4 small{font-weight:400;color:var(--g)}' +
       '.ap-rs ul{margin:4px 0 8px 18px;padding:0;font-size:14px}.ap-rs p{margin:6px 0;font-size:14px}.ap-bars{display:flex;flex-direction:column;gap:5px}' +
       '.ap-bar{display:grid;grid-template-columns:190px 1fr 56px;align-items:center;gap:10px;font-size:13px}.ap-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ap-bar i{display:block;height:12px;background:var(--blue)}.ap-bar i.weak{background:var(--lg)}.ap-bar b{text-align:right}' +
+      '.ap-note{margin:14px 0 0;padding:12px 16px;background:#FFF8D6;border-left:6px solid var(--ink);font-size:14px}' +
       '@media screen and (max-width:900px){.ap-arr{display:none}.ap-st{min-width:45%}}';
     document.head.appendChild(s);
   }
@@ -357,12 +370,12 @@
     var wait = setInterval(function () {
       if (!site() || !site().table || !window.ML) return; clearInterval(wait); css();
       dataName = site().table().name;
-      site().onData(function () { if (mine) return; reset(); target = null; if (!$('appanel').hidden) render(); });
+      site().onData(function () { if (mine) return; reset(); target = null; orig = null; prepFor = null; note = ''; if (!$('appanel').hidden) render(); });
     }, 100);
     // shown as step 1 of Build a model: draw whenever the panel opens
     new MutationObserver(function () { if (!$('appanel').hidden) render(); }).observe($('appanel'), { attributes: true, attributeFilter: ['hidden'] });
     // the target is shared with step 2 (Target, features and partition)
-    document.addEventListener('change', function (e) { if (e.target.id === 's3target' && e.target.value !== target) { target = e.target.value; reset(); if (!$('appanel').hidden) render(); } });
+    document.addEventListener('change', function (e) { if (e.target.id === 's3target' && e.target.value !== target) { newTarget(e.target.value); if (!$('appanel').hidden) render(); } });
     $('appanel').addEventListener('click', function (e) {
       var b;
       if (e.target.closest('#apgo')) return runAll();
@@ -371,7 +384,7 @@
       if ((b = e.target.closest('[data-ap]')) && !running) runStage(b.getAttribute('data-ap'));
     });
     $('appanel').addEventListener('change', function (e) {
-      if (e.target.id !== 'aptarget') return; target = e.target.value; reset();
+      if (e.target.id !== 'aptarget') return; newTarget(e.target.value);
       var s3 = $('s3target'); if (s3 && s3.value !== target) { s3.value = target; s3.dispatchEvent(new Event('change', { bubbles: true })); }
       render(); });
   }
