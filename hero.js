@@ -157,7 +157,7 @@
 
   // ---------- full data modal ----------
   function openFull() {
-    var m = $("fullmodal"); m.hidden = false; document.body.style.overflow = "hidden";
+    var m = $("fullmodal"); if (m.parentNode !== document.body) document.body.appendChild(m); m.hidden = false; document.body.style.overflow = "hidden";
     $("fmtitle").textContent = ds.name; $("fmq").value = ""; drawFull(); $("fmq").focus();
   }
   function closeFull() { $("fullmodal").hidden = true; document.body.style.overflow = ""; $("b-full").focus(); }
