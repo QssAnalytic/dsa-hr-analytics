@@ -308,19 +308,71 @@
       (p.task === 'bin' ? '<label class="ml-inl ml-thr">Threshold <input id="evthr" type="range" min="0.05" max="0.95" step="0.05" value="' + B.thr + '"><b id="evthrv">' + B.thr.toFixed(2) + '</b><span class="muted">probability ≥ threshold → ' + esc(p.classes[p.pos]) + '</span></label>' : '') + '</div>';
     evalOut();
   }
+  // ---------- evaluation dashboard (black + one green accent) ----------
+  var DG = '#86BC25', DGD = '#26890D';
+  function dk(k, tr, te, formula, v, vt, lowGood) {  // v, vt: Testing / Training on 0..1 for the bar
+    var bar = v == null ? '' : '<div class="dl-bar"><i style="width:' + Math.max(0, Math.min(1, v)) * 100 + '%"></i>' + (vt == null ? '' : '<em style="left:' + Math.max(0, Math.min(1, vt)) * 100 + '%" title="Training"></em>') + '</div>';
+    return '<div class="dl-k"><p>' + k + '</p><b' + (String(te).length > 8 ? ' class="sm"' : '') + '>' + te + '</b>' + bar + '<span>Training <b>' + tr + '</b></span><small>' + formula + '</small></div>';
+  }
+  function dcm(B, m, small) {
+    var p = B.P; if (p.classes.length !== 2) return cmTable(B, m);
+    var P1 = p.pos, N0 = 1 - p.pos, c = m.cm, tp = c[P1][P1], fn = c[P1][N0], fp = c[N0][P1], tn = c[N0][N0], A = esc(p.classes[P1]), Z = esc(p.classes[N0]);
+    function cell(v, t, lab, name, ok, act) { var r = t ? v / t : 0; return '<div class="dl-c' + (ok ? ' ok' : '') + '" style="' + (ok ? '--a:' + (0.15 + 0.85 * r).toFixed(2) : '') + '"><span>' + lab + ' · ' + name + '</span><b>' + v.toLocaleString('en-US') + '</b><small>' + pct(r) + ' of actual ' + act + '</small></div>'; }
+        return '<div class="dl-cm' + (small ? ' sm' : '') + '"><i></i><p class="ph">Predicted ' + A + '</p><p class="ph">Predicted ' + Z + '</p>' +
+      '<p class="ah">Actual ' + A + '</p>' + cell(tp, tp + fn, 'TP', 'caught', true, A) + cell(fn, tp + fn, 'FN', 'missed', false, A) +
+      '<p class="ah">Actual ' + Z + '</p>' + cell(fp, fp + tn, 'FP', 'false alarm', false, Z) + cell(tn, fp + tn, 'TN', 'correct', true, Z) + '</div>';
+  }
+  function droc(B, M) {  // the ROC curve plus the point of the current threshold on it
+    var W = 460, H = 340, L = 46, T = 14, w = W - L - 16, h = H - T - 44;
+    function x(v) { return (L + v * w).toFixed(1); } function y(v) { return (T + h - v * h).toFixed(1); }
+    function path(pts) { return pts.map(function (q, i) { return (i ? 'L' : 'M') + x(q[0]) + ' ' + y(q[1]); }).join(''); }
+    var g = '';
+    for (var k = 0; k <= 5; k++) { var v = k / 5; g += '<line x1="' + L + '" x2="' + (L + w) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#EDEDED"/><text x="' + (L - 7) + '" y="' + (+y(v) + 4) + '" text-anchor="end">' + v.toFixed(1) + '</text><text x="' + x(v) + '" y="' + (T + h + 17) + '" text-anchor="middle">' + v.toFixed(1) + '</text>'; }
+    var mk = '';
+    if (B.P.task === 'bin') {
+      var fx = 1 - M.test.Specificity, ty = M.test.Recall, ftx = 1 - M.train.Specificity, tty = M.train.Recall, lx = +x(fx) + 14, right = fx > 0.55;
+      mk = '<line x1="' + x(fx) + '" y1="' + y(ty) + '" x2="' + x(fx) + '" y2="' + y(0) + '" stroke="#000" stroke-dasharray="3 3"/><line x1="' + x(0) + '" y1="' + y(ty) + '" x2="' + x(fx) + '" y2="' + y(ty) + '" stroke="#000" stroke-dasharray="3 3"/>' +
+        '<circle cx="' + x(ftx) + '" cy="' + y(tty) + '" r="5" fill="#fff" stroke="#8C8C8C" stroke-width="2"/>' +
+        '<circle cx="' + x(fx) + '" cy="' + y(ty) + '" r="8" fill="' + DG + '" stroke="#000" stroke-width="2"/>' +
+        '<g class="dl-tag" transform="translate(' + (right ? +x(fx) - 212 : lx) + ' ' + Math.min(Math.max(+y(ty) + 14, T + 6), T + h - 58) + ')"><rect width="198" height="52" fill="#000"/><text x="10" y="20" fill="#fff" font-weight="700">threshold ' + B.thr.toFixed(2) + '</text><text x="10" y="40" fill="' + DG + '">Recall ' + pct(ty) + ' · FPR ' + pct(fx) + '</text></g>';
+    }
+    return '<svg class="dl-roc" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="ROC curve with the current threshold">' + g +
+      '<line x1="' + x(0) + '" y1="' + y(0) + '" x2="' + x(1) + '" y2="' + y(1) + '" stroke="#BDBDBD" stroke-dasharray="5 4"/>' +
+      '<path d="' + path(B.M.train.roc) + '" fill="none" stroke="#8C8C8C" stroke-width="2" stroke-dasharray="6 3"/><path d="' + path(B.M.test.roc) + '" fill="none" stroke="' + DGD + '" stroke-width="3"/>' + mk +
+      '<text x="' + (L + w / 2) + '" y="' + (H - 6) + '" text-anchor="middle" class="ax">False positive rate (1 − Specificity)</text><text transform="translate(12 ' + (T + h / 2) + ') rotate(-90)" text-anchor="middle" class="ax">True positive rate (Recall)</text></svg>' +
+      '<p class="dl-leg"><span><i style="background:' + DGD + '"></i>Testing · AUC ' + f2(B.M.test.AUC) + '</span><span><i style="background:#8C8C8C"></i>Training · AUC ' + f2(B.M.train.AUC) + '</span><span><i style="background:#BDBDBD"></i>random · AUC 0.5</span>' + (B.P.task === 'bin' ? '<span><i class="dot"></i>current threshold</span>' : '') + '</p>';
+  }
   function evalOut() {
     var out = $('evout'), B = BUILT[EV], p = B.P;
-    var M = p.task === 'bin' ? ML.metrics(p, B.pr, B.thr) : B.M, tr = M.train, te = M.test, h = '<p class="cik">EVALUATION · ' + esc(B.name.toUpperCase()) + ' · TARGET: ' + esc(B.target) + ' · BIG NUMBER = TESTING</p>';
+    var M = p.task === 'bin' ? ML.metrics(p, B.pr, B.thr) : B.M, tr = M.train, te = M.test, h;
+    var gap = p.task === 'reg' ? tr.R2 - te.R2 : tr.AUC - te.AUC, over = gap > (p.task === 'reg' ? 0.1 : 0.05);
+    var head = p.task === 'reg' ? ['R² Testing', f2(te.R2), 'RMSE ' + f2(te.RMSE, 1)] : ['ROC AUC Testing', f2(te.AUC), 'Accuracy ' + pct(te.Accuracy) + ' · Recall ' + pct(te.Recall)];
+    h = '<div class="dl"><div class="dl-hd"><div><p class="dl-ey">Model performance<i></i></p><h3>' + esc(B.name) + '</h3><p class="dl-sub">Target <b>' + esc(B.target) + '</b> · ' + (p.task === 'reg' ? 'regression' : p.task === 'bin' ? 'binary classification · threshold <b>' + B.thr.toFixed(2) + '</b>' : 'multi-class classification') + ' · large numbers = Testing</p></div>' +
+      '<div class="dl-hk"><p>' + head[0] + '</p><b>' + head[1] + '</b><span>' + head[2] + '</span></div><div class="dl-hk"><p>Training vs Testing</p><b class="' + (over ? 'warn' : '') + '">' + (over ? 'Overfit' : 'Stable') + '</b><span>gap ' + f2(gap) + (p.task === 'reg' ? ' in R²' : ' in AUC') + '</span></div></div>';
     if (p.task === 'reg') {
-      h += '<div class="ml-cards">' + card('MAE', f2(tr.MAE, 1), f2(te.MAE, 1), 'mean |actual − predicted|') + card('MSE', Math.round(tr.MSE).toLocaleString('en-US'), Math.round(te.MSE).toLocaleString('en-US'), 'mean (actual − predicted)²') + card('RMSE', f2(tr.RMSE, 1), f2(te.RMSE, 1), '√MSE · in the target’s units') + card('R²', f2(tr.R2), f2(te.R2), '1 − SSE / SST · share explained') + card('MAPE', f2(tr.MAPE, 1) + '%', f2(te.MAPE, 1) + '%', 'mean |error / actual|') + '</div>';
-      h += '<div class="ml-ev2"><div>' + scatter(B) + '</div><div class="ml-read"><p class="dpk">HOW TO READ</p><p>On average the prediction is <b>' + f2(te.MAE, 1) + '</b> away from the actual ' + esc(B.target) + ' (MAE). RMSE (' + f2(te.RMSE, 1) + ') weighs big errors more, so RMSE ≥ MAE; a big gap means a few large errors.</p><p>R² = <b>' + f2(te.R2) + '</b>: the model explains ' + pct(te.R2) + ' of the variation of ' + esc(B.target) + ' on the Testing rows.</p><p>' + (tr.R2 - te.R2 > 0.1 ? '⚠ Training R² (' + f2(tr.R2) + ') is much higher than Testing: the model is overfitting.' : 'Training and Testing are close: no strong overfitting.') + '</p></div></div>';
+      var r2 = function (v) { return Math.max(0, v); };
+      h += '<div class="dl-ks">' + dk('MAE', f2(tr.MAE, 1), f2(te.MAE, 1), 'mean |actual − predicted|') + dk('MSE', Math.round(tr.MSE).toLocaleString('en-US'), Math.round(te.MSE).toLocaleString('en-US'), 'mean (actual − predicted)²') + dk('RMSE', f2(tr.RMSE, 1), f2(te.RMSE, 1), '√MSE · target units') + dk('R²', f2(tr.R2), f2(te.R2), '1 − SSE / SST', r2(te.R2), r2(tr.R2)) + dk('MAPE', f2(tr.MAPE, 1) + '%', f2(te.MAPE, 1) + '%', 'mean |error / actual|') + '</div>';
+      h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Actual vs predicted · Testing</p>' + scatter(B).replace(/#188CE5/g, DGD).replace(/#C0283E/g, '#000').replace('ml-roc', 'dl-roc').replace('ml-leg', 'dl-leg') + '</section><section class="dl-p"><p class="dl-pt">Key insights</p><ol class="dl-ins">' +
+        '<li><b>' + f2(te.MAE, 1) + '</b><span>average distance between prediction and actual ' + esc(B.target) + ' (MAE).</span></li>' +
+        '<li><b>' + f2(te.RMSE, 1) + '</b><span>RMSE weighs big errors more, so RMSE ≥ MAE; a big gap means a few large errors.</span></li>' +
+        '<li><b>' + pct(te.R2) + '</b><span>of the variation of ' + esc(B.target) + ' is explained on the Testing rows (R²).</span></li>' +
+        '<li><b>' + (over ? 'Overfit' : 'Stable') + '</b><span>' + (over ? 'Training R² (' + f2(tr.R2) + ') is much higher than Testing: the model memorises the training rows.' : 'Training and Testing are close: no strong overfitting.') + '</span></li></ol></section></div>';
     } else {
-      h += '<div class="ml-cards">' + card('Accuracy', pct(tr.Accuracy), pct(te.Accuracy), '(TP + TN) / all') + card('Precision', pct(tr.Precision), pct(te.Precision), p.task === 'bin' ? 'TP / (TP + FP)' : 'mean over the classes') + card('Recall', pct(tr.Recall), pct(te.Recall), p.task === 'bin' ? 'TP / (TP + FN) · sensitivity' : 'mean over the classes') + card('F1 score', pct(tr.F1), pct(te.F1), '2 · P · R / (P + R)') +
-        (p.task === 'bin' ? card('Specificity', pct(tr.Specificity), pct(te.Specificity), 'TN / (TN + FP)') : '') + card('ROC AUC', f2(tr.AUC), f2(te.AUC), 'area under the ROC curve') + card('Gini', f2(tr.Gini), f2(te.Gini), '2 · AUC − 1') + '</div>';
-      h += '<div class="ml-ev2"><div><p class="dpk">CONFUSION MATRIX · TESTING</p>' + cmTable(B, te) + '<p class="dpk" style="margin-top:14px">CONFUSION MATRIX · TRAINING</p>' + cmTable(B, tr) + '</div><div><p class="dpk">ROC CURVE' + (p.task === 'multi' ? ' · ' + esc(p.classes[0]) + ' vs the rest' : '') + '</p>' + rocSvg(B) + '</div></div>';
-      if (p.task === 'bin') { var P1 = esc(p.classes[p.pos]); h += '<div class="ml-read"><p class="dpk">HOW TO READ</p><p>Of the rows the model called <b>' + P1 + '</b>, ' + pct(te.Precision) + ' really are ' + P1 + ' (Precision). Of all real ' + P1 + ' rows it finds ' + pct(te.Recall) + ' (Recall). Move the threshold: lower → more ' + P1 + ' predictions, higher Recall, lower Precision.</p><p>AUC ' + f2(te.AUC) + ': the chance that a random ' + P1 + ' row gets a higher score than a random other row (0.5 = guessing, 1 = perfect). Gini = 2·AUC − 1 = ' + f2(te.Gini) + '.</p>' + (te.Accuracy > 0.8 && te.Recall < 0.4 ? '<p>⚠ Accuracy is high but Recall is low: with few ' + P1 + ' rows, predicting the other class almost always is already “accurate”. Look at Recall, F1 and AUC.</p>' : '') + '</div>'; }
+      var bin = p.task === 'bin';
+      h += '<div class="dl-ks">' + dk('Accuracy', pct(tr.Accuracy), pct(te.Accuracy), '(TP + TN) / all', te.Accuracy, tr.Accuracy) + dk('Precision', pct(tr.Precision), pct(te.Precision), bin ? 'TP / (TP + FP)' : 'mean over classes', te.Precision, tr.Precision) + dk('Recall', pct(tr.Recall), pct(te.Recall), bin ? 'TP / (TP + FN)' : 'mean over classes', te.Recall, tr.Recall) + dk('F1 score', pct(tr.F1), pct(te.F1), '2·P·R / (P + R)', te.F1, tr.F1) +
+        (bin ? dk('Specificity', pct(tr.Specificity), pct(te.Specificity), 'TN / (TN + FP)', te.Specificity, tr.Specificity) : '') + dk('ROC AUC', f2(tr.AUC), f2(te.AUC), 'area under ROC', te.AUC, tr.AUC) + dk('Gini', f2(tr.Gini), f2(te.Gini), '2 · AUC − 1', te.Gini, tr.Gini) + '</div>';
+      h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Confusion matrix · Testing</p>' + dcm(B, te) + '<p class="dl-pt" style="margin-top:22px">Confusion matrix · Training</p>' + dcm(B, tr, true) + '</section>' +
+        '<section class="dl-p"><p class="dl-pt">ROC curve' + (p.task === 'multi' ? ' · ' + esc(p.classes[0]) + ' vs the rest' : ' · the dot is the current threshold') + '</p>' + droc(B, M) + '</section></div>';
+      if (bin) {
+        var P1 = esc(p.classes[p.pos]);
+        h += '<section class="dl-p dl-pi"><p class="dl-pt">Key insights</p><ol class="dl-ins row">' +
+          '<li><b>' + pct(te.Precision) + '</b><span>of the rows called <i>' + P1 + '</i> really are ' + P1 + ' (Precision).</span></li>' +
+          '<li><b>' + pct(te.Recall) + '</b><span>of all real ' + P1 + ' rows are found (Recall). Lower the threshold → the dot moves up-right: more Recall, more false alarms.</span></li>' +
+          '<li><b>' + f2(te.AUC) + '</b><span>AUC: chance that a random ' + P1 + ' row scores higher than a random other row (0.5 = guessing). The whole curve does not depend on the threshold.</span></li>' +
+          (te.Accuracy > 0.8 && te.Recall < 0.4 ? '<li><b>Watch</b><span>Accuracy is high but Recall is low: with few ' + P1 + ' rows, “always No” is already accurate. Judge by Recall, F1, AUC.</span></li>' : '') + '</ol></section>';
+      }
     }
-    out.innerHTML = h; out.hidden = false;
+    out.innerHTML = h + '</div>'; out.hidden = false;
   }
 
   // ---------- tools: open one at a time ----------
