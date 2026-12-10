@@ -209,7 +209,7 @@
     // sort control: rank by any metric; every metric stays in the table
     h += '<div class="ml-sort" role="group" aria-label="Sort models by"><span>SORT BY</span>' + show.map(function (k) { return '<button type="button" data-rank="' + k + '" class="' + (k === rk[0] ? 'on' : '') + '" aria-pressed="' + (k === rk[0]) + '">' + lab[k] + (k === rk[0] ? (hi ? ' ↓' : ' ↑') : '') + '</button>'; }).join('') +
       '<span class="ml-sort-on"><button type="button" data-on="test" class="' + (S.rankOn === 'test' ? 'on' : '') + '">Testing</button><button type="button" data-on="train" class="' + (S.rankOn === 'train' ? 'on' : '') + '">Training</button></span></div>';
-    h += '<div class="ml-ib ml-ibh"><span>MODEL</span><i></i><em>' + esc(rk[1]).toUpperCase() + ' · ' + (S.rankOn === 'test' ? 'TESTING' : 'TRAINING') + '</em></div>';
+    h += '<div class="ml-ibh"><span>MODEL</span><span>' + esc(rk[1]).toUpperCase() + ' · ' + (S.rankOn === 'test' ? 'TESTING' : 'TRAINING') + '</span></div>';
     // bar chart of the ranking metric
     var vals = ok.map(function (B) { return metricVal(B, rk[0], S.rankOn); }).filter(function (v) { return !isNaN(v); }), mx = Math.max.apply(null, vals.map(Math.abs)) || 1;
     h += '<div class="ml-bars">' + ok.map(function (B, i) { var v = metricVal(B, rk[0], S.rankOn); return '<div class="ml-ib' + (i === 0 ? ' best' : '') + '"><span>' + (i + 1) + '. ' + esc(B.name) + '</span><i style="width:' + (isNaN(v) ? 0 : 100 * Math.abs(v) / mx).toFixed(1) + '%"></i><em>' + fmt(rk[0], v) + '</em></div>'; }).join('') + '</div>';

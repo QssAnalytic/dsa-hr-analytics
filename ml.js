@@ -318,9 +318,19 @@
     var df = (dfR - 1) * (dfC - 1); if (df < 1) return 1;
     return gammaQ(df / 2, chi / 2);
   }
+  function betacf(a, b, x) { var qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap; if (Math.abs(d) < 1e-300) d = 1e-300; d = 1 / d; var h = d;
+    for (var m = 1; m <= 300; m++) { var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2)); d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2)); d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; var del = d * c; h *= del; if (Math.abs(del - 1) < 1e-12) break; }
+    return h; }
+  function betai(a, b, x) { if (x <= 0) return 0; if (x >= 1) return 1; var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x)); return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b; }
+  function anovaP(groups) { // groups: arrays of numbers → p-value of the one-way ANOVA F test
+    var k = 0, N = 0, S = 0; groups.forEach(function (g) { if (g.length) { k++; N += g.length; g.forEach(function (v) { S += v; }); } });
+    if (k < 2 || N <= k) return 1; var m = S / N, ssb = 0, ssw = 0;
+    groups.forEach(function (g) { if (!g.length) return; var gm = 0; g.forEach(function (v) { gm += v; }); gm /= g.length; ssb += g.length * (gm - m) * (gm - m); g.forEach(function (v) { ssw += (v - gm) * (v - gm); }); });
+    var d1 = k - 1, d2 = N - k; if (ssw <= 0) return ssb > 0 ? 0 : 1; var F = (ssb / d1) / (ssw / d2); return betai(d2 / 2, d1 / 2, d2 / (d2 + d1 * F)); }
   function logC(n, k) { return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1); }
   function chaidFit(P, idx, opts) {
-    var K = P.classes.length, y = P.y, maxDepth = opts.maxDepth || 5, aM = opts.alphaMerge || 0.05, aS = opts.alphaSplit || 0.05;
+    var REG = P.task === 'reg', K = REG ? 0 : P.classes.length, y = P.y, maxDepth = opts.maxDepth || 5, aM = opts.alphaMerge || 0.05, aS = opts.alphaSplit || 0.05;
     var minParent = Math.max(2, Math.round(idx.length * (opts.minParent || 0.02))), minChild = Math.max(1, Math.round(idx.length * (opts.minChild || 0.01)));
     // predictors: categorical as is, numerical in up to 10 ordered bins (Training quantiles)
     var preds = P.raw.map(function (r) {
@@ -332,7 +342,7 @@
       return { name: r.name, ord: true, cuts: cuts, code: function (i) { var v = r.vals[i]; if (isNaN(v)) v = r.med; var b = 0; while (b < cuts.length && v > cuts[b]) b++; return b; }, cats: lab };
     });
     var imp = {}, nodes = [];
-    function dist(ix) { var c = new Float64Array(K); ix.forEach(function (i) { c[y[i]]++; }); var t = ix.length; return Array.from(c, function (v) { return t ? v / t : 1 / K; }); }
+    function dist(ix) { if (REG) { var s0 = 0; ix.forEach(function (i) { s0 += y[i]; }); return ix.length ? s0 / ix.length : 0; } var c = new Float64Array(K); ix.forEach(function (i) { c[y[i]]++; }); var t = ix.length; return Array.from(c, function (v) { return t ? v / t : 1 / K; }); }
     function bestSplit(ix) {
       var best = null;
       preds.forEach(function (pr) {
@@ -341,11 +351,12 @@
         if (pr.ord) G.sort(function (a, b) { return a.keys[0] - b.keys[0]; });
         if (G.length < 2) return;
         var c0 = G.length;
-        function cnt(g) { var c = new Array(K).fill(0); g.ix.forEach(function (i) { c[y[i]]++; }); return c; }
+        function cnt(g) { if (REG) return g.ix.map(function (i) { return y[i]; }); var c = new Array(K).fill(0); g.ix.forEach(function (i) { c[y[i]]++; }); return c; }
+        function test(T) { return REG ? anovaP(T) : chiP(T); }
         // merge the least different pair while its p-value > alpha merge
         while (G.length > 1) {
           var bp = -1, ba = -1, bb = -1;
-          for (var a = 0; a < G.length; a++) for (var b = a + 1; b < G.length; b++) { if (pr.ord && b !== a + 1) continue; var pv = chiP([cnt(G[a]), cnt(G[b])]); if (pv > bp) { bp = pv; ba = a; bb = b; } }
+          for (var a = 0; a < G.length; a++) for (var b = a + 1; b < G.length; b++) { if (pr.ord && b !== a + 1) continue; var pv = test([cnt(G[a]), cnt(G[b])]); if (pv > bp) { bp = pv; ba = a; bb = b; } }
           if (bp <= aM) break;
           G[ba] = { keys: G[ba].keys.concat(G[bb].keys), ix: G[ba].ix.concat(G[bb].ix) }; G.splice(bb, 1);
         }
@@ -353,7 +364,7 @@
         var changed = true;
         while (changed && G.length > 1) { changed = false; for (var g = 0; g < G.length; g++) if (G[g].ix.length < minChild) { var o = g === 0 ? 1 : g - 1; G[o] = { keys: G[o].keys.concat(G[g].keys), ix: G[o].ix.concat(G[g].ix) }; G.splice(g, 1); changed = true; break; } }
         if (G.length < 2) return;
-        var p = chiP(G.map(cnt)), r = G.length;
+        var p = test(G.map(cnt)), r = G.length;
         var bon = pr.ord ? Math.exp(logC(c0 - 1, r - 1)) : Math.pow(r, c0) / Math.exp(lgamma(r + 1)); // Bonferroni (ordinal exact, nominal approx.)
         var adj = Math.min(1, p * Math.max(1, bon));
         if (!best || adj < best.p) best = { p: adj, pr: pr, G: G };
@@ -415,13 +426,17 @@
   // each: id, name, short (column suffix), for: 'reg' | 'cls' | 'both', params: [{k, label, def, min, max, step, opts}], desc
   var ALGOS = [
     { id: 'linreg', name: 'Linear Regression', short: 'LR', for: 'reg', desc: 'ŷ = b₀ + b₁x₁ + … · least squares', params: [] },
-    { id: 'ridge', name: 'Ridge Regression', short: 'Ridge', for: 'reg', desc: 'linear + L2 penalty · many correlated features', params: [{ k: 'alpha', label: 'alpha (penalty)', def: 1, min: 0, max: 1000, step: 0.1 }] },
-    { id: 'lasso', name: 'Lasso Regression', short: 'Lasso', for: 'reg', desc: 'linear + L1 penalty · sets weak features to 0', params: [{ k: 'alpha', label: 'alpha (penalty)', def: 0.01, min: 0.0001, max: 100, step: 0.001, scaleY: true }] },
+    { id: 'ridge', name: 'Ridge Regression', short: 'Ridge', for: 'later', desc: 'linear + L2 penalty · many correlated features', params: [{ k: 'alpha', label: 'alpha (penalty)', def: 1, min: 0, max: 1000, step: 0.1 }] },
+    { id: 'lasso', name: 'Lasso Regression', short: 'Lasso', for: 'later', desc: 'linear + L1 penalty · sets weak features to 0', params: [{ k: 'alpha', label: 'alpha (penalty)', def: 0.01, min: 0.0001, max: 100, step: 0.001, scaleY: true }] },
     { id: 'tree', name: 'Decision Tree (C&R Tree)', short: 'DT', for: 'both', desc: 'if-then splits · easy to explain', params: [{ k: 'maxDepth', label: 'Max depth', def: 5, min: 1, max: 30, step: 1 }, { k: 'minLeaf', label: 'Min records in a leaf', def: 5, min: 1, max: 200, step: 1 }] },
-    { id: 'chaid', name: 'CHAID', short: 'CHAID', for: 'cls', desc: 'chi-square splits · multi-way tree (SPSS)', params: [{ k: 'maxDepth', label: 'Max depth', def: 5, min: 1, max: 10, step: 1 }, { k: 'alphaSplit', label: 'Alpha for splitting', def: 0.05, min: 0.001, max: 0.5, step: 0.01 }, { k: 'alphaMerge', label: 'Alpha for merging', def: 0.05, min: 0.001, max: 0.5, step: 0.01 }] },
+    { id: 'chaid', name: 'CHAID', short: 'CHAID', for: 'both', desc: 'chi-square (category) or F-test (number) splits · multi-way tree (SPSS)', params: [{ k: 'maxDepth', label: 'Max depth', def: 5, min: 1, max: 10, step: 1 }, { k: 'alphaSplit', label: 'Alpha for splitting', def: 0.05, min: 0.001, max: 0.5, step: 0.01 }, { k: 'alphaMerge', label: 'Alpha for merging', def: 0.05, min: 0.001, max: 0.5, step: 0.01 }] },
     { id: 'logit', name: 'Logistic Regression', short: 'LogR', for: 'cls', desc: 'probability = sigmoid(b₀ + b₁x₁ + …)', params: [{ k: 'C', label: 'C (1 / penalty)', def: 1, min: 0.001, max: 1000, step: 0.1 }] },
     { id: 'rf', name: 'Random Forest', short: 'RF', for: 'both', desc: 'many trees on bootstrap samples · average / vote', params: [{ k: 'nTrees', label: 'Number of trees', def: 100, min: 5, max: 500, step: 5 }, { k: 'maxDepth', label: 'Max depth', def: 12, min: 1, max: 30, step: 1 }, { k: 'minLeaf', label: 'Min records in a leaf', def: 2, min: 1, max: 100, step: 1 }, { k: 'maxFeatures', label: 'Features per split', def: 'sqrt', opts: ['sqrt', 'log2', '1/3', 'all'] }] },
     { id: 'gb', name: 'Gradient Boosting', short: 'GB', for: 'both', desc: 'trees in sequence · each fixes the errors before it', params: [{ k: 'nTrees', label: 'Number of trees', def: 100, min: 5, max: 500, step: 5 }, { k: 'lr', label: 'Learning rate', def: 0.1, min: 0.01, max: 1, step: 0.01 }, { k: 'maxDepth', label: 'Max depth', def: 3, min: 1, max: 10, step: 1 }, { k: 'subsample', label: 'Row sample per tree', def: 1, min: 0.3, max: 1, step: 0.05 }] },
+    { id: 'xgb', name: 'XGBoost', short: 'XGB', for: 'reg', desc: 'boosting + L2 on leaf values + min split gain (gamma) · level-wise trees', params: [{ k: 'nTrees', label: 'Number of trees', def: 100, min: 5, max: 500, step: 5 }, { k: 'lr', label: 'Learning rate (eta)', def: 0.3, min: 0.01, max: 1, step: 0.01 }, { k: 'maxDepth', label: 'Max depth', def: 6, min: 1, max: 12, step: 1 }, { k: 'lambda', label: 'lambda (L2 on leaves)', def: 1, min: 0, max: 100, step: 0.5 }, { k: 'gamma', label: 'gamma (min gain, × variance)', def: 0, min: 0, max: 1, step: 0.01 }, { k: 'subsample', label: 'Row sample per tree', def: 1, min: 0.3, max: 1, step: 0.05 }, { k: 'colsample', label: 'Column sample per tree', def: 1, min: 0.2, max: 1, step: 0.05 }] },
+    { id: 'lgbm', name: 'LightGBM', short: 'LGBM', for: 'reg', desc: 'boosting with histogram bins · leaf-wise growth (best leaf first)', params: [{ k: 'nTrees', label: 'Number of trees', def: 100, min: 5, max: 500, step: 5 }, { k: 'lr', label: 'Learning rate', def: 0.1, min: 0.01, max: 1, step: 0.01 }, { k: 'maxLeaves', label: 'Max leaves per tree', def: 31, min: 2, max: 255, step: 1 }, { k: 'minLeaf', label: 'Min records in a leaf', def: 20, min: 1, max: 200, step: 1 }, { k: 'lambda', label: 'lambda (L2 on leaves)', def: 0, min: 0, max: 100, step: 0.5 }, { k: 'colsample', label: 'Column sample per tree', def: 1, min: 0.2, max: 1, step: 0.05 }] },
+    { id: 'cat', name: 'CatBoost', short: 'Cat', for: 'reg', desc: 'boosting with symmetric (oblivious) trees · strong L2 · robust defaults', params: [{ k: 'nTrees', label: 'Number of trees', def: 300, min: 5, max: 1000, step: 5 }, { k: 'lr', label: 'Learning rate', def: 0.1, min: 0.01, max: 1, step: 0.01 }, { k: 'maxDepth', label: 'Depth (symmetric)', def: 6, min: 1, max: 10, step: 1 }, { k: 'lambda', label: 'l2_leaf_reg', def: 3, min: 0, max: 100, step: 0.5 }] },
+    { id: 'mlp', name: 'Neural Network (MLP)', short: 'NN', for: 'reg', desc: 'one hidden layer of neurons (ReLU) · trained with Adam', params: [{ k: 'hidden', label: 'Neurons in the hidden layer', def: 32, min: 2, max: 256, step: 1 }, { k: 'epochs', label: 'Training passes (epochs)', def: 100, min: 5, max: 500, step: 5 }, { k: 'lr', label: 'Learning rate', def: 0.003, min: 0.0001, max: 0.1, step: 0.0005 }, { k: 'l2', label: 'L2 penalty', def: 0.0001, min: 0, max: 0.1, step: 0.0001 }] },
     { id: 'ada', name: 'AdaBoost', short: 'Ada', for: 'cls', desc: 'weak trees, misclassified rows get more weight', params: [{ k: 'nTrees', label: 'Number of trees', def: 50, min: 5, max: 500, step: 5 }, { k: 'lr', label: 'Learning rate', def: 1, min: 0.01, max: 2, step: 0.05 }, { k: 'maxDepth', label: 'Tree depth', def: 1, min: 1, max: 5, step: 1 }] },
     { id: 'knn', name: 'K-Nearest Neighbors', short: 'KNN', for: 'both', desc: 'the k most similar rows decide', params: [{ k: 'k', label: 'k (neighbours)', def: 7, min: 1, max: 100, step: 1 }, { k: 'weights', label: 'Weights', def: 'uniform', opts: ['uniform', 'distance'] }] },
     { id: 'nb', name: 'Naive Bayes', short: 'NB', for: 'cls', desc: 'Bayes rule, features assumed independent', params: [] },
@@ -445,6 +460,11 @@
       ys.forEach(function (v) { ym += v; }); ym /= n; ys.forEach(function (v) { ysd += (v - ym) * (v - ym); }); ysd = Math.sqrt(ysd / Math.max(1, n - 1)) || 1;
       if (id === 'linreg' || id === 'ridge') { var M = ridgeFit(Xs, ys, n, p, id === 'ridge' ? +prm.alpha : 0); return { score: rowScore(M), imp: byCol(M.w), coef: M }; }
       if (id === 'lasso') { var yz = Float64Array.from(ys, function (v) { return (v - ym) / ysd; }), L = lassoFit(Xs, yz, n, p, +prm.alpha, 500); var M2 = { b0: L.b0 * ysd + ym, w: Float64Array.from(L.w, function (v) { return v * ysd; }) }; return { score: rowScore(M2), imp: byCol(M2.w), coef: M2, zero: Array.from(L.w).filter(function (v) { return v === 0; }).length }; }
+      if (id === 'chaid') { var Tc = chaidFit(P, idx, prm); return { score: function (i) { return chaidPredict(Tc, i); }, imp: Tc.imp, tree: Tc, kind: 'chaid' }; }
+      if (id === 'xgb') return boostFit(P, idx, prm, r, 'xgb');
+      if (id === 'lgbm') return boostFit(P, idx, prm, r, 'lgbm');
+      if (id === 'cat') return boostFit(P, idx, prm, r, 'cat');
+      if (id === 'mlp') return mlpFit(P, idx, prm, seed);
       if (id === 'svm') { var yz2 = Float64Array.from(ys, function (v) { return (v - ym) / ysd; }), S = svmSGD(Xs, yz2, n, p, +prm.C, +prm.epochs, seed, 0.1); return { score: function (i) { return rowScore(S)(i) * ysd + ym; }, imp: byCol(S.w) }; }
     } else {
       var t = Int32Array.from(idx, function (i) { return y[i]; });
@@ -486,6 +506,93 @@
     if (id === 'gb') return gbFit(P, idx, prm, r);
     if (id === 'ada') return adaFit(P, idx, prm, r);
     throw new Error('Unknown algorithm ' + id);
+  }
+
+  // one boosting tree on binned features. o: maxDepth, minLeaf, lambda (L2 on leaf values), gamma (min gain),
+  // colsample, mode: 'depth' (level by level, XGBoost) | 'leaf' (best leaf first up to maxLeaves, LightGBM) | 'oblivious' (one split per level, CatBoost)
+  function boostTree(P, R, idx, o, r) {
+    var B = bins(P), p = P.p, codes = B.codes, lam = o.lambda || 0, gam = o.gamma || 0, minLeaf = Math.max(1, o.minLeaf || 1), imp = new Float64Array(p);
+    var feats = []; for (var q = 0; q < p; q++) if (B.thr[q].length) feats.push(q);
+    if (o.colsample && o.colsample < 1) { feats = shuffle(feats.slice(), r).slice(0, Math.max(1, Math.round(feats.length * o.colsample))); }
+    function score(G, C) { return G * G / (C + lam); }
+    function hist(ix, q) { var nb = B.thr[q].length + 1, hs = new Float64Array(nb), hc = new Float64Array(nb); for (var a = 0; a < ix.length; a++) { var i = ix[a], c = codes[i * p + q]; hs[c] += R[i]; hc[c]++; } return [hs, hc]; }
+    function best(ix) { var S = 0; ix.forEach(function (i) { S += R[i]; }); var C = ix.length, base = score(S, C), bs = { g: gam > 0 ? gam : 1e-12, f: -1, b: 0 };
+      feats.forEach(function (q) { var h = hist(ix, q), ls = 0, lc = 0; for (var b = 0; b < h[0].length - 1; b++) { ls += h[0][b]; lc += h[1][b]; if (lc < minLeaf) continue; var rc = C - lc; if (rc < minLeaf) break; var g = score(ls, lc) + score(S - ls, rc) - base; if (g > bs.g) bs = { g: g, f: q, b: b }; } });
+      return bs; }
+    function leafV(ix) { var S = 0; ix.forEach(function (i) { S += R[i]; }); return S / (ix.length + lam); }
+    var nodes = [];
+    function split(id, bs) { var nd = nodes[id], L = [], Rr = []; nd.ix.forEach(function (i) { (codes[i * p + bs.f] <= bs.b ? L : Rr).push(i); }); imp[bs.f] += bs.g;
+      nodes[id] = { leaf: false, f: bs.f, b: bs.b, l: nodes.length, r: nodes.length + 1 }; nodes.push({ leaf: true, ix: L, d: nd.d + 1 }, { leaf: true, ix: Rr, d: nd.d + 1 }); }
+    nodes.push({ leaf: true, ix: idx, d: 0 });
+    if (o.mode === 'oblivious') {
+      for (var d = 0; d < o.maxDepth; d++) {
+        var lv = []; nodes.forEach(function (nd, k) { if (nd.leaf && nd.d === d) lv.push(k); }); var bb = { g: 1e-12, f: -1, b: 0 };
+        feats.forEach(function (q) { var nb = B.thr[q].length + 1, tot = new Float64Array(nb);
+          lv.forEach(function (k) { var ix = nodes[k].ix, h = hist(ix, q), S = 0; ix.forEach(function (i) { S += R[i]; }); var C = ix.length, base = score(S, C), ls = 0, lc = 0;
+            for (var b = 0; b < nb - 1; b++) { ls += h[0][b]; lc += h[1][b]; tot[b] += (lc && C - lc ? score(ls, lc) + score(S - ls, C - lc) : score(S, C)) - base; } });
+          for (var b = 0; b < nb - 1; b++) if (tot[b] > bb.g) bb = { g: tot[b], f: q, b: b }; });
+        if (bb.f < 0) break; lv.forEach(function (k) { split(k, { g: bb.g / lv.length, f: bb.f, b: bb.b }); });
+      }
+    } else if (o.mode === 'leaf') {
+      var open = [{ k: 0, s: best(idx) }], leaves = 1;
+      while (leaves < (o.maxLeaves || 31) && open.length) {
+        open.sort(function (a, b) { return b.s.g - a.s.g; }); var t = open.shift(); if (t.s.f < 0) continue;
+        if (o.maxDepth && nodes[t.k].d >= o.maxDepth) continue;
+        split(t.k, t.s); leaves++; var nd = nodes[t.k]; [nd.l, nd.r].forEach(function (k) { if (nodes[k].ix.length >= 2 * minLeaf) open.push({ k: k, s: best(nodes[k].ix) }); });
+      }
+    } else {
+      (function grow(k) { var nd = nodes[k]; if (nd.d >= o.maxDepth || nd.ix.length < 2 * minLeaf) return; var bs = best(nd.ix); if (bs.f < 0) return; split(k, bs); var n2 = nodes[k]; grow(n2.l); grow(n2.r); })(0);
+    }
+    nodes.forEach(function (nd) { if (nd.leaf) { nd.v = [leafV(nd.ix)]; } });
+    return { nodes: nodes, imp: imp, hist: true, codes: codes, p: p };
+  }
+  function boostFit(P, idx, prm, r, style) {
+    var p = P.p, y = P.y, n = idx.length, M = +prm.nTrees, lr = +prm.lr, impG = new Float64Array(p), q, ss = +prm.subsample || 1;
+    var f0 = 0; idx.forEach(function (i) { f0 += y[i]; }); f0 /= n;
+    var F = new Float64Array(n).fill(f0), res = new Float64Array(P.n), trees = [];
+    var o = { maxDepth: +prm.maxDepth || 0, minLeaf: +prm.minLeaf || 1, lambda: +prm.lambda || 0, gamma: +prm.gamma || 0, colsample: +prm.colsample || 1, maxLeaves: +prm.maxLeaves || 31,
+      mode: style === 'lgbm' ? 'leaf' : style === 'cat' ? 'oblivious' : 'depth' };
+    // gamma is set on the scale of the squared error: rescale by the target variance so the default means the same for any target
+    var v = 0; idx.forEach(function (i) { v += (y[i] - f0) * (y[i] - f0); }); o.gamma *= v / n;
+    for (var m = 0; m < M; m++) {
+      idx.forEach(function (i, a) { res[i] = y[i] - F[a]; });
+      var rows = ss >= 1 ? idx : idx.filter(function () { return r() < ss; }); if (rows.length < 10) rows = idx;
+      var T = boostTree(P, res, rows, o, r);
+      trees.push(T); for (q = 0; q < p; q++) impG[q] += T.imp[q];
+      idx.forEach(function (i, a) { F[a] += lr * histLeaf(T, i).v[0]; });
+    }
+    function byCol(w) { var oo = {}; P.cols.forEach(function (c, j) { oo[c.src] = (oo[c.src] || 0) + Math.abs(w[j]); }); return oo; }
+    return { score: function (i) { var s = f0; trees.forEach(function (T) { s += lr * histLeaf(T, i).v[0]; }); return s; }, imp: byCol(impG) };
+  }
+
+  // ---------- neural network: multilayer perceptron, one hidden layer (ReLU), Adam, squared error ----------
+  function mlpFit(P, idx, prm, seed) {
+    var p = P.p, X = P.X, y = P.y, n = idx.length, H = Math.max(2, +prm.hidden), E = +prm.epochs, lr = +prm.lr, l2 = +prm.l2 || 0, r = rng(seed + 31), bsz = 32;
+    var ym = 0, ysd = 0; idx.forEach(function (i) { ym += y[i]; }); ym /= n; idx.forEach(function (i) { ysd += (y[i] - ym) * (y[i] - ym); }); ysd = Math.sqrt(ysd / n) || 1;
+    function g() { var u = 1 - r(), v2 = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v2); }
+    var W1 = new Float64Array(p * H), b1 = new Float64Array(H), W2 = new Float64Array(H), b2 = 0, sc = Math.sqrt(2 / p);
+    for (var a = 0; a < W1.length; a++) W1[a] = g() * sc; for (a = 0; a < H; a++) W2[a] = g() * Math.sqrt(1 / H);
+    var prmz = [W1, b1, W2], m1 = prmz.map(function (t) { return new Float64Array(t.length); }), v1 = prmz.map(function (t) { return new Float64Array(t.length); }), mb = 0, vb = 0, t = 0;
+    var gW1 = new Float64Array(p * H), gb1 = new Float64Array(H), gW2 = new Float64Array(H), h = new Float64Array(H), order = idx.slice();
+    for (var ep = 0; ep < E; ep++) {
+      shuffle(order, r);
+      for (var s0 = 0; s0 < n; s0 += bsz) {
+        gW1.fill(0); gb1.fill(0); gW2.fill(0); var gb2 = 0, B = Math.min(bsz, n - s0);
+        for (var k = s0; k < s0 + B; k++) {
+          var i = order[k], o = i * p, out = b2;
+          for (var j = 0; j < H; j++) { var z = b1[j]; for (var q = 0; q < p; q++) z += W1[q * H + j] * X[o + q]; h[j] = z > 0 ? z : 0; out += W2[j] * h[j]; }
+          var d = (out - (y[i] - ym) / ysd) / B; gb2 += d;
+          for (j = 0; j < H; j++) { gW2[j] += d * h[j]; if (h[j] > 0) { var dh = d * W2[j]; gb1[j] += dh; for (q = 0; q < p; q++) gW1[q * H + j] += dh * X[o + q]; } }
+        }
+        t++; var c1 = 1 - Math.pow(0.9, t), c2 = 1 - Math.pow(0.999, t);
+        [[W1, gW1, 0], [b1, gb1, 1], [W2, gW2, 2]].forEach(function (z) { var w = z[0], gr = z[1], m = m1[z[2]], v = v1[z[2]];
+          for (var a = 0; a < w.length; a++) { var gg = gr[a] + (z[2] !== 1 ? l2 * w[a] : 0); m[a] = 0.9 * m[a] + 0.1 * gg; v[a] = 0.999 * v[a] + 0.001 * gg * gg; w[a] -= lr * (m[a] / c1) / (Math.sqrt(v[a] / c2) + 1e-8); } });
+        mb = 0.9 * mb + 0.1 * gb2; vb = 0.999 * vb + 0.001 * gb2 * gb2; b2 -= lr * (mb / c1) / (Math.sqrt(vb / c2) + 1e-8);
+      }
+    }
+    var imp = new Float64Array(p); for (var q2 = 0; q2 < p; q2++) for (var j2 = 0; j2 < H; j2++) imp[q2] += Math.abs(W1[q2 * H + j2] * W2[j2]);
+    var o2 = {}; P.cols.forEach(function (c, j3) { o2[c.src] = (o2[c.src] || 0) + imp[j3]; });
+    return { score: function (i) { var o = i * p, out = b2; for (var j = 0; j < H; j++) { var z = b1[j]; for (var q = 0; q < p; q++) z += W1[q * H + j] * X[o + q]; if (z > 0) out += W2[j] * z; } return out * ysd + ym; }, imp: o2 };
   }
 
   function gbFit(P, idx, prm, r) {
