@@ -596,6 +596,10 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 .dup-t th.key,.dup-t td.key{background:#FFF8CC;font-weight:700}
 .dup-t tr.dup td{color:#8A1F2E}.dup-t tr.gs td{border-top:2px solid var(--ink)}
 .tag-k,.tag-d{font-size:11px;font-weight:700;padding:2px 6px}.tag-k{background:#E3F4EC;color:#127A50}.tag-d{background:#FBE3E6;color:#C0283E}
+.trm{position:fixed;inset:0;z-index:110;background:#fff;display:flex;flex-direction:column}.trm[hidden]{display:none}
+.trbar{display:flex;align-items:center;gap:18px;padding:14px 24px;background:var(--deep);color:#fff}.trbar .dpk{color:var(--y);margin:0}.trt{margin:2px 0 0;font-size:18px;font-weight:700}
+.trc{margin:0 0 0 auto;font-size:13px;color:#C4C4CD}.trz{display:flex;gap:6px}.trm button.btn{border:0;cursor:pointer;font-family:inherit;min-width:40px}
+.trwrap{flex:1;overflow:auto;background:var(--bg)}.trin{padding:20px;width:max-content;margin:0 auto}.trin svg{display:block}
 .dup-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
 .dup-act .btn{border:0;cursor:pointer;font-family:inherit}.dup-act .btn.ghostb{background:#fff;box-shadow:inset 0 0 0 2px var(--ink)}
 .dup-done{font-size:14px;font-weight:700;color:#127A50;margin:0}
@@ -951,7 +955,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   var m=/^#session-([1-6])$/.exec(location.hash);if(m&&m[1]!=="1")show(+m[1]);
 })();
 </script>
-<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796923400'></script><script src='steps.js?v=1796484000'></script><script src='ml.js?v=1796924500'></script><script src='s3.js?v=1796924500'></script><script src='autoprep.js?v=1796923700'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796913500'></script><script src='lab.js?v=1796376000'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796428700'></script><script src='dup.js?v=1796373000'></script><script src='prep.js?v=1796429600'></script><script src='quality.js?v=1796429600'></script><script src='s2code.js?v=1796428300'></script><script>
+<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796923400'></script><script src='steps.js?v=1796484000'></script><script src='ml.js?v=1796924500'></script><script src='tree.js?v=1797026000'></script><script src='s3.js?v=1797026000'></script><script src='autoprep.js?v=1796923700'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796913500'></script><script src='lab.js?v=1796376000'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796428700'></script><script src='dup.js?v=1796373000'></script><script src='prep.js?v=1796429600'></script><script src='quality.js?v=1796429600'></script><script src='s2code.js?v=1796428300'></script><script>
 /* Session 2 tools: one at a time. Opening a tool closes the other tools and their results, so the new one is not added below. */
 (function () {
   var box = document.querySelector('#sess2 .wsbtns'); if (!box) return;
