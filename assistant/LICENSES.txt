@@ -1,0 +1,2 @@
+web-llm.js is a bundle of @mlc-ai/web-llm 0.2.89 (Apache License 2.0, https://github.com/mlc-ai/web-llm).
+The models it downloads (Qwen 2.5 / Qwen 3: Apache 2.0; Llama 3.x: Llama Community License; Hermes 3: Llama license) are open-weight models from https://huggingface.co/mlc-ai.
