@@ -17,7 +17,7 @@
   // ---- engines --------------------------------------------------------------------------------------
   // loadWebLLM() returns a promise of an engine created by the host (the Lab uses a web worker; the extension a bundled import).
   function browserEngine(o) {
-    var eng = null, cur = null, loading = null;
+    var eng = null, cur = null, loading = null, grammarBroken = false;
     function ensure(model, onProgress) {
       if (eng && cur === model) return Promise.resolve(eng);
       if (loading && cur === model) return loading;
@@ -33,9 +33,15 @@
       chat: function (msgs, opt) {
         var m = MODELS.filter(function (x) { return x.id === opt.model; })[0] || {};
         return ensure(opt.model, opt.onProgress).then(function (e) {
-          var req = { messages: msgs, temperature: 0.2, max_tokens: 900, response_format: { type: "json_object" } };
+          // WebLLM 0.2.89 needs an explicit schema for json_object (without one its grammar engine fails to start).
+          var req = { messages: msgs, temperature: 0.2, max_tokens: 900 };
+          if (!grammarBroken && opt.schema) req.response_format = { type: "json_object", schema: opt.schema };
           if (m.qwen3) req.extra_body = { enable_thinking: false };
-          return e.chat.completions.create(req);
+          return e.chat.completions.create(req).catch(function (err) {
+            if (!req.response_format || !/Grammar|xgrammar|schema/i.test(String(err && (err.name + err.message)))) throw err;
+            grammarBroken = true; delete req.response_format;      // fall back to prompt-only JSON on this computer
+            return e.chat.completions.create(req);
+          });
         }).then(function (r) { return r.choices[0].message.content || ""; });
       },
       stop: function () { if (eng && eng.interruptGenerate) try { eng.interruptGenerate(); } catch (e) {} }
@@ -101,6 +107,11 @@
   function run(o) {
     var tools = {}; o.tools.forEach(function (t) { tools[t.name] = t; });
     var sys = systemPrompt(o), steps = 0, max = o.maxSteps || 14, work = [], lastCall = "", repeats = 0;
+    // the reply shape, with the tool name limited to the real tools (or null for the final answer)
+    var schema = JSON.stringify({ type: "object", additionalProperties: false, required: ["say", "tool", "args"], properties: {
+      say: { type: "string" }, tool: { anyOf: [{ type: "string", enum: o.tools.map(function (t) { return t.name; }) }, { type: "null" }] },
+      args: { type: "object", additionalProperties: true } } });
+    var settings = Object.assign({}, o.settings, { schema: schema });
     var ctx = o.context ? o.context() : "";
     work.push({ role: "user", content: (ctx ? "CONTEXT:\n" + ctx + "\n\n" : "") + "USER: " + o.text });
     function msgs() { return [{ role: "system", content: sys }].concat(trimHistory(o.history.slice(), 7000), trimWork()); }
@@ -112,7 +123,7 @@
       if (o.signal && o.signal.stopped) return Promise.resolve({ text: "(stopped)", stopped: true });
       if (steps++ >= max) return Promise.resolve({ text: "I stopped after " + max + " steps. Tell me how to continue." });
       o.onStep({ type: "thinking", step: steps });
-      return o.engine.chat(msgs(), o.settings).then(function (raw) {
+      return o.engine.chat(msgs(), settings).then(function (raw) {
         if (o.signal && o.signal.stopped) return { text: "(stopped)", stopped: true };
         var j = parse(raw), name = j.tool || j.name || (j.action && j.action.tool) || null, args = j.args || j.arguments || j.parameters || {};
         if (typeof args === "string") { try { args = JSON.parse(args); } catch (e) { args = {}; } }
