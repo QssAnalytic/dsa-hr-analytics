@@ -24,8 +24,8 @@
   function labelOf(el) {
     var t = el.getAttribute("aria-label");
     if (!t && el.getAttribute("aria-labelledby")) t = el.getAttribute("aria-labelledby").split(/\s+/).map(function (id) { var x = document.getElementById(id); return x ? x.innerText || x.textContent : ""; }).join(" ");
-    if (!t && el.id && el.labels && el.labels.length) t = el.labels[0].innerText;
-    if (!t && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) { var l = el.closest("label"); if (l) t = l.innerText; }
+    if (!t && el.id && el.labels && el.labels.length && !el.labels[0].contains(el)) t = el.labels[0].innerText;
+    if (!t && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) { var l = el.closest("label"); if (l) { var cl = l.cloneNode(true); cl.querySelectorAll("select, input, textarea, option").forEach(function (x) { x.remove(); }); t = cl.textContent; } }
     if (!t && el.tagName !== "SELECT" && el.tagName !== "TEXTAREA") t = el.innerText || el.textContent;
     if (!t) t = el.getAttribute("placeholder") || el.getAttribute("title") || el.getAttribute("alt") || el.getAttribute("name") || "";
     if (!t) { var img = el.querySelector && el.querySelector("img[alt], svg title"); if (img) t = img.getAttribute("alt") || img.textContent; }
@@ -54,7 +54,8 @@
 
   // ---- look: numbered list of usable elements -------------------------------------------------------
   function snapshot(o) {
-    o = o || {}; prefix = o.prefix || ""; if (o.reset !== false) n = 0;
+    o = o || {}; prefix = o.prefix || "";
+    if (o.reset !== false) { n = 0; document.querySelectorAll("[data-dsa-ref]").forEach(function (e) { e.removeAttribute("data-dsa-ref"); }); }
     var skip = o.skip ? document.querySelector(o.skip) : null, q = clean(o.filter || "", 200).toLowerCase();
     var within = o.within ? (document.getElementById(o.within) || (function () { try { return find(o.within); } catch (e) { return null; } })()) : null;
     var root = within || document, els = root.querySelectorAll(SEL), seen = new Set(), out = [];
@@ -117,7 +118,7 @@
     var el, r;
     switch (c.op) {
       case "rect": el = find(c.ref); el.scrollIntoView({ block: "center", inline: "center" }); r = el.getBoundingClientRect();
-        return { x: Math.round(off.x + r.left + r.width / 2), y: Math.round(off.y + r.top + r.height / 2), label: labelOf(el) };
+        return { x: Math.round(off.x + r.left + r.width / 2), y: Math.round(off.y + r.top + r.height / 2), label: labelOf(el), tag: el.tagName, type: el.type || "", editable: !!el.isContentEditable };
       case "focus": el = find(c.ref); el.scrollIntoView({ block: "center" }); el.focus(); return { focused: labelOf(el) };
       case "click": el = find(c.ref); if (el.disabled) throw new Error("That control is disabled right now.");
         el.scrollIntoView({ block: "center", behavior: "instant" });
@@ -140,6 +141,20 @@
       case "read": el = c.ref ? find(c.ref) : (document.querySelector("main, [role=main]") || document.body);
         var t = el.innerText || el.textContent || ""; if (el.tagName === "TABLE" || el.querySelector("table")) t = tableText(el) || t;
         return { text: clean(t.replace(/\n{3,}/g, "\n\n"), c.max || 3000).replace(/ \| /g, " | ") , ref: c.ref || "page" };
+      case "findText": {  // any element whose own visible text matches (for apps whose items are plain divs)
+        var want2 = clean(c.text, 200).toLowerCase(), hits = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
+        while (walker.nextNode() && hits.length < 12) {
+          var e2 = walker.currentNode; if (e2.children.length > 3) continue;
+          var tx = clean(e2.innerText || e2.getAttribute("aria-label") || "", 200).toLowerCase();
+          if (!tx || (c.exact ? tx !== want2 : tx.indexOf(want2) < 0) || tx.length > want2.length + 40) continue;
+          if (!visible(e2, c.skip ? document.querySelector(c.skip) : null)) continue;
+          if (hits.some(function (h) { return h._el.contains(e2); })) hits = hits.filter(function (h) { return !h._el.contains(e2); });
+          var r2 = e2.getBoundingClientRect(); n++;
+          hits.push({ _el: e2, ref: (c.prefix || prefix) + n, text: clean(e2.innerText || e2.getAttribute("aria-label"), 60), x: Math.round(off.x + r2.left + r2.width / 2), y: Math.round(off.y + r2.top + r2.height / 2) });
+        }
+        hits.forEach(function (h) { h._el.setAttribute("data-dsa-ref", h.ref); delete h._el; });
+        return hits;
+      }
       case "scroll": if (c.ref) { find(c.ref).scrollIntoView({ block: "start", behavior: "instant" }); return { scrolledTo: c.ref }; }
         window.scrollBy(0, (c.dir === "up" ? -1 : 1) * window.innerHeight * 0.8); return { scrollY: Math.round(window.scrollY) };
       default: throw new Error("Unknown op " + c.op);
@@ -149,5 +164,5 @@
     var tb = el.tagName === "TABLE" ? [el] : Array.prototype.slice.call(el.querySelectorAll("table"), 0, 4);
     return tb.map(function (t) { return Array.prototype.slice.call(t.rows, 0, 60).map(function (r) { return Array.prototype.map.call(r.cells, function (c) { return clean(c.innerText, 30); }).join(" | "); }).join("\n"); }).join("\n\n");
   }
-  window.DSADom = { snapshot: snapshot, format: format, act: act, announce: announce, labelOf: labelOf };
+  window.DSADom = { snapshot: snapshot, format: format, act: act, announce: announce, labelOf: labelOf, offset: function () { return off; }, visible: visible };
 })();
