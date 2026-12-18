@@ -373,8 +373,8 @@
         } else if (a === 'kohonen') {
           var sp = [{ name: '$KX-Kohonen', vals: Array.from(R.lab, function (u) { return u % R.W; }) }, { name: '$KY-Kohonen', vals: Array.from(R.lab, function (u) { return Math.floor(u / R.W); }) }, { name: '$KXY-Kohonen', vals: Array.from(R.lab, function (u) { return 'X' + (u % R.W) + '-Y' + Math.floor(u / R.W); }) }];
           addCols(sp, 'Kohonen map ' + R.W + ' × ' + R.H + ' → $KX, $KY, $KXY'); R.cols = sp.map(function (s) { return s.name; });
-          var cs = cols(); if (!C.viz || !cs.some(function (c) { return c.name === C.viz; })) { var cand = cs.filter(function (c) { return !c.id && !c.numeric && c.k >= 3 && c.k <= 10 && F.indexOf(c.name) < 0; })[0]; C.viz = cand ? cand.name : F[0]; }
-          if (!C.label || !cs.some(function (c) { return c.name === C.label; })) { var lb = cs.filter(function (c) { return !c.numeric && c.k >= 0.9 * table().rows.length; })[0]; C.label = lb ? lb.name : ''; }
+          var cs = cols(); { var cand = cs.filter(function (c) { return !c.id && !c.numeric && c.k >= 3 && c.k <= 10 && F.indexOf(c.name) < 0; })[0]; C.viz = cand ? cand.name : ''; }
+          { var lb = cs.filter(function (c) { return !c.numeric && c.k >= 0.9 * table().rows.length; })[0]; C.label = lb ? lb.name : ''; }
           kohOut(R);
         } else {
           var n = M.n, flag = new Uint8Array(n), ord = Array.from(R.idx).map(function (v, i) { return i; }).sort(function (x, y) { return R.idx[y] - R.idx[x]; });
@@ -462,7 +462,7 @@
     var cs = cols().filter(function (c) { return !c.id || c.name === C.label; });
     var h = '<div class="dl"><div class="dl-hd"><div><p class="dl-ey">Kohonen · self-organizing map<i></i></p><h3>' + R.W + ' × ' + R.H + ' map · ' + R.M.n.toLocaleString('en-US') + ' rows · ' + R.F.length + ' features</h3><p class="dl-sub">Neighbouring cells hold similar rows · ' + R.ms + ' ms</p></div>' +
       '<div class="dl-hk"><p>Cells used</p><b>' + new Set(Array.from(R.lab)).size + ' / ' + R.W * R.H + '</b><span>cells with at least one row</span></div><div class="dl-hk"><p>Quantization error</p><b>' + f2(R.qe) + '</b><span>mean distance of a row to its cell</span></div></div>';
-    h += '<section class="dl-p dl-pi"><p class="dl-pt">Visualize the map by a feature</p><div class="c4-axs"><label>Colour the dots by <select data-kviz><option value="__u"' + (C.viz === '__u' ? ' selected' : '') + '>(U-matrix: distance to neighbouring cells)</option><option value="__n"' + (C.viz === '__n' ? ' selected' : '') + '>(number of rows)</option>' + cs.filter(function (c) { return c.name.charAt(0) !== '$'; }).map(function (c) { return '<option' + (c.name === C.viz ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label><label>Names next to dots <select data-klab><option value="">(no names)</option>' + cs.filter(function (c) { return !c.numeric; }).map(function (c) { return '<option' + (c.name === C.label ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label></div><div id="x4kmap">' + kmap(R) + '</div></section>';
+    h += '<section class="dl-p dl-pi"><p class="dl-pt">Kohonen map</p><div id="x4kmap">' + kmap(R) + '</div></section>';
     h += '<div class="c4-act">' + newCols(R) + '<div class="dup-act"><button type="button" class="btn" data-c4="open">Open data with the map position ↗</button></div></div></div>';
     var o = $('x4clout'); o.innerHTML = h; o.hidden = false; setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
   }
@@ -492,13 +492,19 @@
       var c = cell[uu], n = c.length;
       if (n) h += '<text x="' + (X + cw - 5) + '" y="' + (Y + 12) + '" text-anchor="end" font-size="10" fill="#9a9aa6">' + n + '</text>';
       if (!n) continue;
-      if (jl >= 0 && j >= 0 && !isNum) c = c.slice().sort(function (a, b) { var sa = String(T.rows[a][j]).trim(), sb = String(T.rows[b][j]).trim(); return (lvi[sa] == null ? 99 : lvi[sa]) - (lvi[sb] == null ? 99 : lvi[sb]); });
-      var named = jl >= 0 && n <= 2 * Math.floor((ch - 18) / 13);
+            var named = jl >= 0 && n <= Math.floor(cw * ch / 1500);
       if (named) {
-        var col = n > Math.floor((ch - 18) / 13) || (n > 6 && cw >= 140) ? 2 : 1, rows = Math.ceil(n / col), sp = Math.min(15, (ch - 18) / rows), oy = Y + 16 + (ch - 16 - (rows - 1) * sp) / 2, mx = col === 2 ? Math.floor(cw / 2 - 16) : cw - 22, fs = col === 2 ? 10 : 10.5;
-        c.forEach(function (r, k) {
-          var cx = X + (col === 2 ? (k < rows ? 9 : cw / 2 + 3) : Math.max(9, cw / 2 - 34)), cy = oy + (k % rows) * sp, nm = String(T.rows[r][jl]), mc = Math.floor(mx / (fs * 0.56));
-          h += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4.4" fill="' + colOf(r) + '" stroke="#fff" stroke-width="1"><title>' + esc(nm) + '</title></circle><text x="' + (cx + 7).toFixed(1) + '" y="' + (cy + 3.5).toFixed(1) + '" font-size="' + fs + '" fill="#1A1A24">' + esc(nm.length > mc ? nm.slice(0, mc - 1) + '…' : nm) + '</text>';
+        var boxes = [], fs = 10;
+        c.forEach(function (r) {
+          var nm = String(T.rows[r][jl]); if (nm.length > 14) nm = nm.slice(0, 13) + '…';
+          var bw = nm.length * fs * 0.56 + 10, best = null, bo = Infinity;
+          for (var t = 0; t < 60; t++) {
+            var px = X + 8 + rnd() * (cw - 16 - bw), py = Y + 20 + rnd() * (ch - 30), o = 0;
+            boxes.forEach(function (b) { var ox = Math.min(px + bw, b[0] + b[2]) - Math.max(px, b[0]), oy = Math.min(py + 7, b[1] + 7) - Math.max(py - 7, b[1] - 7); if (ox > -3 && oy > -2) o += (ox + 3) * (oy + 2); });
+            if (o < bo) { bo = o; best = [px, py]; if (!o) break; }
+          }
+          boxes.push([best[0], best[1], bw]);
+          h += '<circle cx="' + (best[0] + 4).toFixed(1) + '" cy="' + best[1].toFixed(1) + '" r="4.2" fill="' + colOf(r) + '" stroke="#fff" stroke-width="1"><title>' + esc(String(T.rows[r][jl])) + '</title></circle><text x="' + (best[0] + 11).toFixed(1) + '" y="' + (best[1] + 3.5).toFixed(1) + '" font-size="' + fs + '" fill="#1A1A24">' + esc(nm) + '</text>';
         });
       } else {
         var rr = big ? 2.2 : 3.6, R0 = (Math.min(cw, ch) / 2 - 8) * Math.min(1, 0.35 + Math.sqrt(n / Math.max(1, nmx)));
