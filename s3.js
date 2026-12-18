@@ -57,20 +57,20 @@
     var task = taskOf(), tc = cs.filter(function (c) { return c.name === S.target; })[0];
     var h = '<div class="dpcol"><div class="dph"><p class="dpk">TARGET</p></div><select id="' + I('s3target') + '\" class="dgsel" aria-label="Target">' +
       cs.map(function (c) { return '<option' + (c.name === S.target ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>';
-    if (task === 'reg') h += '<p class="ml-task"><b>Numerical target</b> · ' + tc.k + ' different values → <b>Regression models</b></p>';
+    if (task === 'reg') h += cfg.s4 ? '' : '<p class="ml-task"><b>Numerical target</b> · ' + tc.k + ' different values → <b>Regression models</b></p>';
     else {
       var L = levels(S.target); if (task === 'bin' && (S.pos == null || L.indexOf(S.pos) < 0)) S.pos = L.indexOf('Yes') >= 0 ? 'Yes' : L[L.length - 1];
-      h += '<p class="ml-task"><b>Categorical target</b> · ' + L.length + ' classes (' + esc(L.slice(0, 6).join(', ')) + (L.length > 6 ? ' …' : '') + ') → <b>Classification models</b></p>';
-      if (task === 'bin') h += '<label class="ml-inl">Positive class <select id="' + I('s3pos') + '\">' + L.map(function (v) { return '<option' + (v === S.pos ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select></label><p class="muted ml-hint">The class you want to find (e.g. Attrition = Yes). Precision, Recall, ROC and the probability column use it.</p>';
+      if (!cfg.s4) h += '<p class="ml-task"><b>Categorical target</b> · ' + L.length + ' classes (' + esc(L.slice(0, 6).join(', ')) + (L.length > 6 ? ' …' : '') + ') → <b>Classification models</b></p>';
+      if (task === 'bin') h += '<label class="ml-inl">Positive class <select id="' + I('s3pos') + '\">' + L.map(function (v) { return '<option' + (v === S.pos ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select></label>' + (cfg.s4 ? '' : '<p class="muted ml-hint">The class you want to find (e.g. Attrition = Yes). Precision, Recall, ROC and the probability column use it.</p>');
     }
     h += '<div class="dph" style="margin-top:16px"><p class="dpk">PARTITION</p></div><div class="ml-part"><label>Training <input id="' + I('s3train') + '\" type="number" min="50" max="95" step="5" value="' + S.train + '"> %</label><span>Testing <b id="' + I('s3test') + '\">' + (100 - S.train) + '</b> %</span><label>Seed <input id="' + I('s3seed') + '\" type="number" min="0" step="1" value="' + S.seed + '"></label></div>' +
-      '<p class="muted ml-hint">Models learn on the Training rows and are checked on the Testing rows they never saw (SPSS: Partition node). The same seed gives the same split.</p></div>';
+      (cfg.s4 ? '' : '<p class="muted ml-hint">Models learn on the Training rows and are checked on the Testing rows they never saw (SPSS: Partition node). The same seed gives the same split.</p>') + '</div>';
     var fs = cs.filter(function (c) { return c.name !== S.target; });
     h += '<div class="dpcol"><div class="dph"><p class="dpk">FEATURES (INPUTS)</p><div class="dpa"><button type="button" class="lnk" data-fs="all">Select all</button><button type="button" class="lnk" data-fs="none">Clear</button></div></div>' +
       '<input id="' + I('s3fsearch') + '\" type="search" class="dps" placeholder="Search features…" aria-label="Search features"><div id="' + I('s3flist') + '\" class="chks">' +
       fs.map(function (c) { var lk = S.leaks[c.name]; return '<label' + (lk ? ' class="ml-leak" title="Left out: ' + esc(lk) + '"' : '') + '><input type="checkbox" value="' + esc(c.name) + '"' + (S.feats[c.name] ? ' checked' : '') + '><span>' + esc(c.name) + '</span>' + (c.numeric ? '' : '<em>cat</em>') + (lk ? '<em class="lk">leaks target</em>' : '') + '</label>'; }).join('') + '</div>';
     var nl = Object.keys(S.leaks).length;
-    h += '<p class="muted ml-hint" id="' + I('s3fcount') + '\">' + chosenFeats().length + ' of ' + fs.length + ' features' + (nl ? ' · <b>' + nl + ' left out</b>: model outputs or columns that give the target away (' + esc(Object.keys(S.leaks).slice(0, 4).join(', ')) + (nl > 4 ? ' …' : '') + ')' : '') + '. ID columns and columns with one value are not listed.</p></div>';
+    h += '<p class="muted ml-hint"' + (cfg.s4 ? ' hidden' : '') + ' id="' + I('s3fcount') + '\">' + chosenFeats().length + ' of ' + fs.length + ' features' + (nl ? ' · <b>' + nl + ' left out</b>: model outputs or columns that give the target away (' + esc(Object.keys(S.leaks).slice(0, 4).join(', ')) + (nl > 4 ? ' …' : '') + ')' : '') + '. ID columns and columns with one value are not listed.</p></div>';
     box.innerHTML = h;
   }
   function onSetup(e) {
