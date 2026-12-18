@@ -247,19 +247,23 @@
     ['ada', 'AdaBoost', 'boosting: wrongly classified rows get more weight · classification'],
     ['voting', 'Voting', 'different models vote (classes) or are averaged (numbers)']
   ];
+  // Session 4 shows three families only: Bagging, Boosting (gradient boosting, any target) and Voting
+  var ENS4 = [ENS[0], ['gb', 'Boosting', 'models in sequence · each one corrects the errors of the ones before'], ENS[4]];
   function renderEns() {
     var task = taskOf(), reg = task === 'reg', A = ML.algosFor(task), o = S.ensOpt;
+    if (cfg.s4 && (S.ens === 'rf' || S.ens === 'ada')) S.ens = 'bagging';
     if (reg && S.ens === 'ada') S.ens = 'bagging';
     if (S.ens === 'stacking') S.ens = 'voting';
     if (!o.base || !A.some(function (a) { return a.id === o.base; })) o.base = 'tree';
     if (!o.models || o.modelsFor !== task) { o.models = reg ? { linreg: 1, rf: 1, gb: 1 } : { logit: 1, rf: 1, gb: 1 }; o.modelsFor = task; }
-    var h = '<div class="ml-two"><div><p class="dpk">ENSEMBLE METHOD</p><div class="pr-methods ml-algos">' + ENS.map(function (e) { var dis = reg && e[0] === 'ada'; return '<button type="button" data-ens="' + e[0] + '" class="' + (S.ens === e[0] ? 'on' : '') + '"' + (dis ? ' disabled title="AdaBoost here is for classification"' : '') + '><b>' + e[1] + '</b><span>' + e[2] + '</span></button>'; }).join('') + '</div></div><div class="ml-opt"><p class="dpk">OPTIONS · ' + ENS.filter(function (e) { return e[0] === S.ens; })[0][1].toUpperCase() + '</p>';
+    var h = '<div class="ml-two"><div><p class="dpk">ENSEMBLE METHOD</p><div class="pr-methods ml-algos">' + (cfg.s4 ? ENS4 : ENS).map(function (e) { var dis = reg && e[0] === 'ada'; return '<button type="button" data-ens="' + e[0] + '" class="' + (S.ens === e[0] ? 'on' : '') + '"' + (dis ? ' disabled title="AdaBoost here is for classification"' : '') + '><b>' + e[1] + '</b><span>' + e[2] + '</span></button>'; }).join('') + '</div></div><div class="ml-opt">' + (cfg.s4 ? '<button type="button" class="btn ghostb c4-optb" data-ensopt aria-expanded="' + !!S.ensShow + '">Options ' + (S.ensShow ? '▴' : '▾') + '</button><div' + (S.ensShow ? '' : ' hidden') + '>' : '') + '<p class="dpk">OPTIONS · ' + (cfg.s4 ? ENS4 : ENS).filter(function (e) { return e[0] === S.ens; })[0][1].toUpperCase() + '</p>';
     if (S.ens === 'bagging') h += '<div class="ml-prm"><label><span>Base model</span><select data-eo="base">' + A.filter(function (a) { return a.id !== 'rf' && a.id !== 'gb' && a.id !== 'ada'; }).map(function (a) { return '<option value="' + a.id + '"' + (o.base === a.id ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '</select></label><label><span>Number of models</span><input type="number" data-eo="n" min="2" max="100" step="1" value="' + (o.n || 10) + '"></label><label><span>Sample size (% of Training)</span><input type="number" data-eo="sample" min="20" max="100" step="5" value="' + (o.sample || 100) + '"></label></div><p class="muted ml-hint">Each model sees a different bootstrap sample (rows drawn with replacement). Averaging them lowers the variance: best with unstable models like deep trees.</p>';
     else if (S.ens === 'voting' || S.ens === 'stacking') {
       h += '<p class="ml-sub">Base models (choose 2 or more)</p><div class="chks ml-allc">' + A.filter(function (a) { return S.ens !== 'stacking' || a.id !== 'knn' || true; }).map(function (a) { return '<label><input type="checkbox" data-em="' + a.id + '"' + (o.models[a.id] ? ' checked' : '') + '><span>' + esc(a.name) + '</span></label>'; }).join('') + '</div>';
       if (S.ens === 'voting') h += reg ? '<p class="muted ml-hint">Numerical target: the prediction is the average of the models.</p>' : '<div class="ml-prm"><label><span>Voting</span><select data-eo="voting"><option value="soft"' + (o.voting !== 'hard' ? ' selected' : '') + '>soft · average the probabilities</option><option value="hard"' + (o.voting === 'hard' ? ' selected' : '') + '>hard · majority of the classes</option></select></label></div>';
       else h += '<div class="ml-prm"><label><span>Meta model</span><select disabled><option>' + (reg ? 'Linear Regression' : 'Logistic Regression') + '</option></select></label><label><span>Folds (cross-validation)</span><input type="number" data-eo="folds" min="2" max="10" step="1" value="' + (o.folds || 5) + '"></label></div><p class="muted ml-hint">The base models predict each Training row while it is held out (k folds); the meta model learns from those predictions how much to trust each model.</p>';
     } else h += paramForm(S.ens, S.prm, 'p') + '<p class="muted ml-hint">' + (S.ens === 'rf' ? 'Features per split: sqrt = √(number of inputs), the usual choice for classification; 1/3 for regression.' : S.ens === 'gb' ? 'A lower learning rate with more trees usually generalises better; depth 2–4 is typical.' : 'Depth 1 = decision stumps, the classic AdaBoost weak learner.') + '</p>';
+    if (cfg.s4) h = h.replace(/<p class="muted ml-hint">[\s\S]*?<\/p>/g, '') + '</div>';
     h += '</div></div><div class="dpfoot"><p id="' + I('ensmsg') + '\" class="err" role="alert"></p><button id="' + I('ensgo') + '\" type="button" class="btn" style="margin-left:auto">Predict →</button></div>';
     $('enswork').innerHTML = h;
   }
@@ -791,6 +795,7 @@
       if (e.target.closest('#' + I('ensgo'))) return predictEns();
       if ((b = e.target.closest('[data-rank]'))) { S.rankBy = b.getAttribute('data-rank'); renderAll(); renderRank(); return; }
       if ((b = e.target.closest('[data-on]'))) { S.rankOn = b.getAttribute('data-on'); renderAll(); renderRank(); return; }
+      if (e.target.closest('[data-ensopt]')) { S.ensShow = !S.ensShow; renderEns(); return; }
       if ((b = e.target.closest('[data-ens]')) && !b.disabled) { S.ens = b.getAttribute('data-ens'); renderEns(); return; }
       if ((b = e.target.closest('[data-ml]'))) {
         var a = b.getAttribute('data-ml');
