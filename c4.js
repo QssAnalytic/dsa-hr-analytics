@@ -52,8 +52,7 @@
   function sampleRow(kind) { return '<div class="c4-samp"><span>SAMPLE DATA</span>' + SAMP[kind].map(function (k) { return '<button type="button" class="c4-sb" data-sample="' + k + '"><b>' + SNAME[k] + '</b><small>' + SDESC[k] + '</small></button>'; }).join('') + '<p class="muted ml-hint c4-smsg" role="status"></p>' + curData() + '</div>'; }
   function curData() {
     var T = site() && site().table(); if (!T || !T.rows || !T.rows.length) return '';
-    var nm = (site().dsName && site().dsName()) || T.name || 'Data';
-    return '<div class="c4-cur"><span>DATA IN USE</span><b>' + esc(nm) + '</b><small>' + T.rows.length.toLocaleString('en-US') + ' rows · ' + T.head.length + ' columns</small><button type="button" class="btn ghostb" data-c4="open">Open data ↗</button></div>'; }
+    return '<div class="c4-cur"><button type="button" class="btn ghostb" data-c4="open">Open data ↗</button></div>'; }
 
   // ---------- data → matrix ----------
   function table() { return site().table(); }
@@ -336,7 +335,6 @@
       cs.map(function (c) { return '<label><input type="checkbox" data-cfe="' + esc(c.name) + '"' + (C.feats[c.name] ? ' checked' : '') + '><span>' + esc(c.name) + '</span>' + (c.numeric ? '' : '<em>cat</em>') + '</label>'; }).join('') + '</div>' +
       '</div><div class="ml-opt"><p class="dpk">OPTIONS · ' + ALGOS.filter(function (x) { return x[0] === a; })[0][1].toUpperCase() + '</p><div class="ml-prm">';
     if (a === 'kmeans') h += '<label><span>Number of clusters (k)</span><input type="number" data-co="k" min="2" max="8" step="1" value="' + C.k + '"></label>';
-    if (a === 'twostep') h += '<p class="c4-auto"><b>k is not needed:</b> TwoStep makes many small pre-clusters, merges the closest two again and again, and picks the number of clusters where one more merge would join clusters that are far apart (ratio of distance changes, with BIC). At most 8 clusters.</p>';
     if (a === 'kohonen') h += '<label><span>Map width (columns)</span><input type="number" data-co="W" min="2" max="12" step="1" value="' + C.W + '"></label><label><span>Map height (rows)</span><input type="number" data-co="H" min="2" max="12" step="1" value="' + C.H + '"></label><label><span>Training passes (epochs)</span><input type="number" data-co="epochs" min="5" max="200" step="5" value="' + C.epochs + '"></label>';
     if (a === 'anomaly') h += '<label><span>Flag the rows</span><select data-co="method"><option value="top"' + (C.method === 'top' ? ' selected' : '') + '>with the highest anomaly index (top %)</option><option value="cut"' + (C.method === 'cut' ? ' selected' : '') + '>with anomaly index ≥ a cutoff</option></select></label>' + (C.method === 'top' ? '<label><span>Top % of rows</span><input type="number" data-co="top" min="0.1" max="20" step="0.1" value="' + C.top + '"></label>' : '<label><span>Anomaly index cutoff</span><input type="number" data-co="cut" min="1" max="20" step="0.1" value="' + C.cut + '"></label>');
     h += '<label><span>Seed</span><input type="number" data-co="seed" min="0" step="1" value="' + C.seed + '"></label></div>';
