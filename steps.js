@@ -167,7 +167,7 @@
         else if (a === 'pydl') download(new Blob([python()], { type: 'text/x-python' }), fileBase() + '_steps.py');
         else if (a === 'cont' && offer) { tabs = offer.tabs; tabs.forEach(function (x) { x.id = seq++; }); ai = Math.min(offer.ai || 0, tabs.length - 1); offer = null; pull(); load(cur()); draw(); }
         else if (a === 'tab') switchTo(+b.getAttribute('data-i')); else if (a === 'tabx') closeTab(+b.getAttribute('data-i'));
-        else if (a === 'tabadd') { var fi = b.closest('#sess2') ? $('s2file') : b.closest('#sess3') ? $('s3file') : $('upfile'); if (fi) fi.click(); }
+        else if (a === 'tabadd') { var fi = b.closest('#sess2') ? $('s2file') : b.closest('#sess3') ? $('s3file') : b.closest('#sess4') ? $('x4s3file') : $('upfile'); if (fi) fi.click(); }
         else if (a === 'fresh') modal('Start fresh?', '<p>All data tabs and their steps are removed from this browser and the HR sample data opens. Save first if you need the data.</p>', [['Start fresh', 'btn', function () {
           restored = false; tabs = []; ai = -1; var s0 = $('b-sample'); if (s0) s0.click(); }], ['Cancel', 'dqb ghost', null]]);
         return; }

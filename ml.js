@@ -788,6 +788,6 @@
     return out;
   }
 
-  window.ML = { leaks: leaks, prep: prep, colInfo: colInfo, targetTask: targetTask, algos: ALGOS, algosFor: algosFor, algo: algo, defaults: defaults, fit: fit, fitEnsemble: fitEnsemble,
+  window.ML = { leaks: leaks, regMetrics: regMetrics, clsMetrics: clsMetrics, prep: prep, colInfo: colInfo, targetTask: targetTask, algos: ALGOS, algosFor: algosFor, algo: algo, defaults: defaults, fit: fit, fitEnsemble: fitEnsemble,
     scoreAll: scoreAll, metrics: metrics, RANK: RANK, rng: rng, treeDepth: treeDepth, chiP: chiP };
 })();

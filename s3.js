@@ -6,7 +6,12 @@
    The models themselves are in ml.js. */
 (function () {
   'use strict';
-  function $(id) { return document.getElementById(id); }
+  // one page per session: Session 3 (ids as written) and Session 4 (the same tools, ids with the prefix "x4", plus
+  // hyperparameter tuning and deployment). I(id) gives the id on this page; data-wide elements keep theirs.
+  var GLOBAL = { 'b-full': 1, upfile: 1, 'b-sample': 1, stepsbar: 1, cipanel: 1, appanel: 1, apwork: 1 };
+  function page(cfg) {
+  function I(id) { return GLOBAL[id] ? id : id === 'sess3' ? cfg.sess : cfg.pre + id; }
+  function $(id) { return document.getElementById(I(id)); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function site() { return window.HRSite; }
   function f2(x, d) { if (x == null || isNaN(x)) return '–'; d = d == null ? 3 : d; return Math.abs(x) >= 1000 ? x.toLocaleString('en-US', { maximumFractionDigits: 1 }) : (+x).toFixed(d); }
@@ -50,31 +55,31 @@
     if (S.featsFor !== S.target) resetFeats();
     else { var L = ML.leaks(table().head, table().rows, S.target); S.leaks = L; var now = {}; cs.forEach(function (c) { if (c.name !== S.target) now[c.name] = c.name in S.feats ? S.feats[c.name] : !L[c.name]; }); S.feats = now; }
     var task = taskOf(), tc = cs.filter(function (c) { return c.name === S.target; })[0];
-    var h = '<div class="dpcol"><div class="dph"><p class="dpk">TARGET</p></div><select id="s3target" class="dgsel" aria-label="Target">' +
+    var h = '<div class="dpcol"><div class="dph"><p class="dpk">TARGET</p></div><select id="' + I('s3target') + '\" class="dgsel" aria-label="Target">' +
       cs.map(function (c) { return '<option' + (c.name === S.target ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>';
     if (task === 'reg') h += '<p class="ml-task"><b>Numerical target</b> · ' + tc.k + ' different values → <b>Regression models</b></p>';
     else {
       var L = levels(S.target); if (task === 'bin' && (S.pos == null || L.indexOf(S.pos) < 0)) S.pos = L.indexOf('Yes') >= 0 ? 'Yes' : L[L.length - 1];
       h += '<p class="ml-task"><b>Categorical target</b> · ' + L.length + ' classes (' + esc(L.slice(0, 6).join(', ')) + (L.length > 6 ? ' …' : '') + ') → <b>Classification models</b></p>';
-      if (task === 'bin') h += '<label class="ml-inl">Positive class <select id="s3pos">' + L.map(function (v) { return '<option' + (v === S.pos ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select></label><p class="muted ml-hint">The class you want to find (e.g. Attrition = Yes). Precision, Recall, ROC and the probability column use it.</p>';
+      if (task === 'bin') h += '<label class="ml-inl">Positive class <select id="' + I('s3pos') + '\">' + L.map(function (v) { return '<option' + (v === S.pos ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select></label><p class="muted ml-hint">The class you want to find (e.g. Attrition = Yes). Precision, Recall, ROC and the probability column use it.</p>';
     }
-    h += '<div class="dph" style="margin-top:16px"><p class="dpk">PARTITION</p></div><div class="ml-part"><label>Training <input id="s3train" type="number" min="50" max="95" step="5" value="' + S.train + '"> %</label><span>Testing <b id="s3test">' + (100 - S.train) + '</b> %</span><label>Seed <input id="s3seed" type="number" min="0" step="1" value="' + S.seed + '"></label></div>' +
+    h += '<div class="dph" style="margin-top:16px"><p class="dpk">PARTITION</p></div><div class="ml-part"><label>Training <input id="' + I('s3train') + '\" type="number" min="50" max="95" step="5" value="' + S.train + '"> %</label><span>Testing <b id="' + I('s3test') + '\">' + (100 - S.train) + '</b> %</span><label>Seed <input id="' + I('s3seed') + '\" type="number" min="0" step="1" value="' + S.seed + '"></label></div>' +
       '<p class="muted ml-hint">Models learn on the Training rows and are checked on the Testing rows they never saw (SPSS: Partition node). The same seed gives the same split.</p></div>';
     var fs = cs.filter(function (c) { return c.name !== S.target; });
     h += '<div class="dpcol"><div class="dph"><p class="dpk">FEATURES (INPUTS)</p><div class="dpa"><button type="button" class="lnk" data-fs="all">Select all</button><button type="button" class="lnk" data-fs="none">Clear</button></div></div>' +
-      '<input id="s3fsearch" type="search" class="dps" placeholder="Search features…" aria-label="Search features"><div id="s3flist" class="chks">' +
+      '<input id="' + I('s3fsearch') + '\" type="search" class="dps" placeholder="Search features…" aria-label="Search features"><div id="' + I('s3flist') + '\" class="chks">' +
       fs.map(function (c) { var lk = S.leaks[c.name]; return '<label' + (lk ? ' class="ml-leak" title="Left out: ' + esc(lk) + '"' : '') + '><input type="checkbox" value="' + esc(c.name) + '"' + (S.feats[c.name] ? ' checked' : '') + '><span>' + esc(c.name) + '</span>' + (c.numeric ? '' : '<em>cat</em>') + (lk ? '<em class="lk">leaks target</em>' : '') + '</label>'; }).join('') + '</div>';
     var nl = Object.keys(S.leaks).length;
-    h += '<p class="muted ml-hint" id="s3fcount">' + chosenFeats().length + ' of ' + fs.length + ' features' + (nl ? ' · <b>' + nl + ' left out</b>: model outputs or columns that give the target away (' + esc(Object.keys(S.leaks).slice(0, 4).join(', ')) + (nl > 4 ? ' …' : '') + ')' : '') + '. ID columns and columns with one value are not listed.</p></div>';
+    h += '<p class="muted ml-hint" id="' + I('s3fcount') + '\">' + chosenFeats().length + ' of ' + fs.length + ' features' + (nl ? ' · <b>' + nl + ' left out</b>: model outputs or columns that give the target away (' + esc(Object.keys(S.leaks).slice(0, 4).join(', ')) + (nl > 4 ? ' …' : '') + ')' : '') + '. ID columns and columns with one value are not listed.</p></div>';
     box.innerHTML = h;
   }
   function onSetup(e) {
     var t = e.target;
-    if (t.id === 's3target') { S.target = t.value; S.featsFor = null; S.pos = null; S.algo = null; renderSetup(); refreshTools(); return; }
-    if (t.id === 's3pos') { S.pos = t.value; return; }
-    if (t.id === 's3train') { S.train = Math.max(50, Math.min(95, +t.value || 70)); $('s3test').textContent = 100 - S.train; return; }
-    if (t.id === 's3seed') { S.seed = Math.max(0, Math.round(+t.value || 0)); return; }
-    if (t.type === 'checkbox' && t.closest('#s3flist')) { S.feats[t.value] = t.checked; countF(); }
+    if (t.id === I('s3target')) { S.target = t.value; S.featsFor = null; S.pos = null; S.algo = null; renderSetup(); refreshTools(); return; }
+    if (t.id === I('s3pos')) { S.pos = t.value; return; }
+    if (t.id === I('s3train')) { S.train = Math.max(50, Math.min(95, +t.value || 70)); $('s3test').textContent = 100 - S.train; return; }
+    if (t.id === I('s3seed')) { S.seed = Math.max(0, Math.round(+t.value || 0)); return; }
+    if (t.type === 'checkbox' && t.closest('#' + I('s3flist'))) { S.feats[t.value] = t.checked; countF(); }
   }
   function countF() { var e = $('s3fcount'); if (e) e.firstChild.textContent = chosenFeats().length + ' of ' + Object.keys(S.feats).length + ' features'; }
 
@@ -92,7 +97,7 @@
     return '<div class="ml-prm">' + a.params.map(function (q) {
       var inp = q.opts ? '<select data-' + prefix + '="' + q.k + '">' + q.opts.map(function (o) { return '<option' + (String(v[q.k]) === String(o) ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>'
         : '<input type="number" data-' + prefix + '="' + q.k + '" min="' + q.min + '" max="' + q.max + '" step="' + q.step + '" value="' + v[q.k] + '">';
-      return '<label><span>' + esc(q.label) + '</span>' + inp + '</label>';
+      return '<label><span>' + esc(q.label) + (cfg.s4 && PDESC[q.k] ? '<small class="pdesc">' + esc(PDESC[q.k]) + '</small>' : '') + '</span>' + inp + '</label>';
     }).join('') + '<button type="button" class="lnk" data-reset="' + prefix + '">Default values</button></div>';
   }
   function renderBuild() {
@@ -100,7 +105,11 @@
     if (!S.algo || !A.some(function (a) { return a.id === S.algo; })) S.algo = task === 'reg' ? 'linreg' : 'logit';
     var h = '<div class="ml-two">' + algoList('cls', task) + algoList('reg', task) + '</div>';
     h += '<div class="ml-opt"><p class="dpk">OPTIONS · ' + esc(ML.algo(S.algo).name.toUpperCase()) + '</p>' + paramForm(S.algo, S.prm, 'p') + '</div>';
-    h += '<div class="dpfoot"><p id="mbmsg" class="err" role="alert"></p><button id="mbgo" type="button" class="btn" style="margin-left:auto">Predict →</button></div>';
+    if (cfg.s4) {
+      h += tuneUI(S.algo);
+      var can = ML.algo(S.algo).params.length > 0;
+      h += '<div class="dpfoot"><p id="' + I('mbmsg') + '" class="err" role="alert"></p><div class="tn-bar" id="' + I('tnbar') + '" hidden><i></i></div><span style="margin-left:auto"></span>' + (can ? '<button id="' + I('tngrid') + '" type="button" class="btn ghostb">Grid Search →</button><button id="' + I('tnrand') + '" type="button" class="btn ghostb">Randomized Search →</button>' : '') + '<button id="' + I('mbgo') + '" type="button" class="btn">Predict with these options →</button></div>';
+    } else h += '<div class="dpfoot"><p id="' + I('mbmsg') + '\" class="err" role="alert"></p><button id="' + I('mbgo') + '\" type="button" class="btn" style="margin-left:auto">Predict →</button></div>';
     $('mbwork').innerHTML = h;
   }
 
@@ -115,8 +124,9 @@
     var p = prep(), t0 = performance.now(), m;
     if (spec.kind === 'single') m = ML.fit(p, spec.id, spec.prm);
     else m = ML.fitEnsemble(p, spec);
-    var pr = ML.scoreAll(p, m), M = ML.metrics(p, pr);
-    return { P: p, m: m, pr: pr, M: M, ms: Math.round(performance.now() - t0), spec: spec, name: spec.name, short: spec.short, target: S.target, thr: 0.5 };
+    var pr = ML.scoreAll(p, m), M = ML.metrics(p, pr), T = table();
+    return { P: p, m: m, pr: pr, M: M, ms: Math.round(performance.now() - t0), spec: spec, name: spec.name, short: spec.short, target: S.target, thr: 0.5,
+      snap: { head: T.head.slice(), rows: T.rows, name: T.name }, setup: { train: S.train, seed: S.seed, pos: S.pos }, at: Date.now() };
   }
   function colName(B, kind) { return B.target + '_' + kind + '_' + B.short; }
   function addColumns(B) {
@@ -161,6 +171,7 @@
         return '<tr><td>' + (i + 1) + '</td><td>2_Testing</td><td>' + esc(p.classes[p.y[i]]) + '</td><td><b>' + esc(p.classes[B.pr.pred[i]]) + '</b></td><td>' + f2(p.task === 'bin' ? pv[p.pos] : Math.max.apply(null, pv), 3) + '</td><td class="' + (ok ? 'ml-ok' : 'ml-bad') + '">' + (ok ? '✓ correct' : '✗ wrong') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
     h += '<div class="dup-act"><button type="button" class="btn" data-ml="open">Open data with predictions ↗</button><button type="button" class="btn ghostb" data-ml="eval" data-k="' + BUILT.indexOf(B) + '">Evaluate this model →</button>' + (window.TreeView && TreeView.has(B) ? '<button type="button" class="btn ghostb" data-ml="tree" data-k="' + BUILT.indexOf(B) + '">🌳 Tree</button>' : '') + '</div>';
+    if (cfg.s4) h = h.replace('<div class="dup-act">', '<div class="dup-act"><button type="button" class="btn ghostb" data-ml="deploy" data-k="' + BUILT.indexOf(B) + '">' + (DEP.indexOf(B) >= 0 ? '✓ In deployment' : '＋ Add to deployment') + '</button>') + (B.tunedFrom ? '<div class="dl dl-in">' + impact(B) + '</div>' : '');
     h += importance(B.m.imp);
     var o = $(outId); o.innerHTML = h; o.hidden = false; setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
   }
@@ -169,7 +180,14 @@
     var a = ML.algo(S.algo), prm = Object.assign({}, S.prm[S.algo] || ML.defaults(S.algo));
     busy = true; $('mbgo').textContent = 'Building ' + a.name + '…'; $('mbgo').disabled = true;
     later(function () {
-      try { var B = run({ kind: 'single', id: a.id, prm: prm, name: a.name, short: a.short }); BUILT.push(B); addColumns(B); result(B, 'mbout'); }
+      try {
+        var B = run({ kind: 'single', id: a.id, prm: prm, name: a.name, short: a.short }), def = ML.defaults(a.id);
+        // Session 4: options changed by hand → the default model too, so Evaluate can show what the change did
+        if (cfg.s4 && Object.keys(prm).some(function (k) { return String(prm[k]) !== String(def[k]); })) {
+          var B0 = run({ kind: 'single', id: a.id, prm: def, name: a.name + ' · default', short: a.short + 'def' }); B.tunedFrom = B0; B.name = a.name + ' · tuned by hand'; B.short = a.short + 'hand'; BUILT.push(B0);
+        }
+        BUILT.push(B); addColumns(B); result(B, 'mbout');
+      }
       catch (e) { msg.textContent = 'Could not build the model: ' + e.message; }
       busy = false; var g = $('mbgo'); if (g) { g.textContent = 'Predict →'; g.disabled = false; }
     });
@@ -185,7 +203,7 @@
       '</div><p class="muted ml-hint">Each model uses its default options (SPSS: Auto Classifier / Auto Numeric). Change one in step 4 to tune it.</p></div>' +
       '<div><p class="dpk">RANK BY</p><div class="dq-seg ml-rank" role="radiogroup">' + R.map(function (r) { return '<button type="button" data-rank="' + r[0] + '" class="' + (S.rankBy === r[0] ? 'on' : '') + '"><b>' + r[1] + '</b><span>' + (r[2] ? 'higher is better' : 'lower is better') + '</span></button>'; }).join('') + '</div>' +
       '<p class="dpk" style="margin-top:14px">ON THE PARTITION</p><div class="dq-seg ml-on"><button type="button" data-on="test" class="' + (S.rankOn === 'test' ? 'on' : '') + '"><b>Testing</b><span>new data · use this</span></button><button type="button" data-on="train" class="' + (S.rankOn === 'train' ? 'on' : '') + '"><b>Training</b><span>shows overfitting</span></button></div></div></div>';
-    h += '<div class="dpfoot"><p id="allmsg" class="err" role="alert"></p><button id="allgo" type="button" class="btn" style="margin-left:auto">Build all models →</button></div>';
+    h += '<div class="dpfoot"><p id="' + I('allmsg') + '\" class="err" role="alert"></p><button id="' + I('allgo') + '\" type="button" class="btn" style="margin-left:auto">Build all models →</button></div>';
     $('allwork').innerHTML = h;
   }
   function buildAll() {
@@ -214,7 +232,7 @@
     var vals = ok.map(function (B) { return metricVal(B, rk[0], S.rankOn); }).filter(function (v) { return !isNaN(v); }), mx = Math.max.apply(null, vals.map(Math.abs)) || 1;
     h += '<div class="ml-bars">' + ok.map(function (B, i) { var v = metricVal(B, rk[0], S.rankOn); return '<div class="ml-ib' + (i === 0 ? ' best' : '') + '"><span>' + (i + 1) + '. ' + esc(B.name) + '</span><i style="width:' + (isNaN(v) ? 0 : 100 * Math.abs(v) / mx).toFixed(1) + '%"></i><em>' + fmt(rk[0], v) + '</em></div>'; }).join('') + '</div>';
     h += '<div class="citw"><table class="citbl ml-rk"><thead><tr><th>#</th><th>Model</th>' + show.map(function (k) { return '<th class="' + (k === rk[0] ? 'sel' : '') + '"><button type="button" class="ml-th" data-rank="' + k + '" title="Sort by ' + lab[k] + '">' + lab[k] + (k === rk[0] ? (hi ? ' ↓' : ' ↑') : '') + '</button></th>'; }).join('') + '<th>' + lab[rk[0]] + ' · ' + (S.rankOn === 'test' ? 'Training' : 'Testing') + '</th><th>Time</th><th></th></tr></thead><tbody>' +
-      ok.map(function (B, i) { var k = BUILT.indexOf(B); return '<tr class="' + (i === 0 ? 'best' : '') + '"><td>' + (i + 1) + '</td><td><b>' + esc(B.name) + '</b>' + (i === 0 ? ' <span class="ml-badge">best</span>' : '') + '</td>' + show.map(function (key) { return '<td class="' + (key === rk[0] ? 'sel' : '') + '">' + fmt(key, metricVal(B, key, S.rankOn)) + '</td>'; }).join('') + '<td class="muted">' + fmt(rk[0], metricVal(B, rk[0], S.rankOn === 'test' ? 'train' : 'test')) + '</td><td class="muted">' + (B.ms < 1000 ? B.ms + ' ms' : (B.ms / 1000).toFixed(1) + ' s') + '</td><td class="ml-rowb"><button type="button" class="lnk" data-ml="addpred" data-i="' + ALL.list.indexOf(B) + '">Add predictions</button><button type="button" class="lnk" data-ml="evall" data-i="' + ALL.list.indexOf(B) + '">Evaluate</button>' + (window.TreeView && TreeView.has(B) ? '<button type="button" class="lnk" data-ml="treeall" data-i="' + ALL.list.indexOf(B) + '">Tree</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      ok.map(function (B, i) { var k = BUILT.indexOf(B); return '<tr class="' + (i === 0 ? 'best' : '') + '"><td>' + (i + 1) + '</td><td><b>' + esc(B.name) + '</b>' + (i === 0 ? ' <span class="ml-badge">best</span>' : '') + '</td>' + show.map(function (key) { return '<td class="' + (key === rk[0] ? 'sel' : '') + '">' + fmt(key, metricVal(B, key, S.rankOn)) + '</td>'; }).join('') + '<td class="muted">' + fmt(rk[0], metricVal(B, rk[0], S.rankOn === 'test' ? 'train' : 'test')) + '</td><td class="muted">' + (B.ms < 1000 ? B.ms + ' ms' : (B.ms / 1000).toFixed(1) + ' s') + '</td><td class="ml-rowb"><button type="button" class="lnk" data-ml="addpred" data-i="' + ALL.list.indexOf(B) + '">Add predictions</button><button type="button" class="lnk" data-ml="evall" data-i="' + ALL.list.indexOf(B) + '">Evaluate</button>' + (window.TreeView && TreeView.has(B) ? '<button type="button" class="lnk" data-ml="treeall" data-i="' + ALL.list.indexOf(B) + '">Tree</button>' : '') + (cfg.s4 ? '<button type="button" class="lnk" data-ml="depall" data-i="' + ALL.list.indexOf(B) + '">' + (DEP.indexOf(B) >= 0 ? '✓ Deployed' : 'Deploy') + '</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     var bad = ALL.list.filter(function (B) { return B.error; }); if (bad.length) h += '<p class="err">' + bad.map(function (B) { return esc(B.name) + ': ' + esc(B.error); }).join('; ') + '</p>';
     h += '<p class="muted ml-hint">A big gap between Training and Testing means the model learned the Training rows by heart (overfitting). Rank on Testing to choose the model for new data. Click a metric in “Sort by” or a column header to re-rank without building again.</p>';
     var o = $('allout'); o.innerHTML = h; o.hidden = false;
@@ -241,7 +259,7 @@
       if (S.ens === 'voting') h += reg ? '<p class="muted ml-hint">Numerical target: the prediction is the average of the models.</p>' : '<div class="ml-prm"><label><span>Voting</span><select data-eo="voting"><option value="soft"' + (o.voting !== 'hard' ? ' selected' : '') + '>soft · average the probabilities</option><option value="hard"' + (o.voting === 'hard' ? ' selected' : '') + '>hard · majority of the classes</option></select></label></div>';
       else h += '<div class="ml-prm"><label><span>Meta model</span><select disabled><option>' + (reg ? 'Linear Regression' : 'Logistic Regression') + '</option></select></label><label><span>Folds (cross-validation)</span><input type="number" data-eo="folds" min="2" max="10" step="1" value="' + (o.folds || 5) + '"></label></div><p class="muted ml-hint">The base models predict each Training row while it is held out (k folds); the meta model learns from those predictions how much to trust each model.</p>';
     } else h += paramForm(S.ens, S.prm, 'p') + '<p class="muted ml-hint">' + (S.ens === 'rf' ? 'Features per split: sqrt = √(number of inputs), the usual choice for classification; 1/3 for regression.' : S.ens === 'gb' ? 'A lower learning rate with more trees usually generalises better; depth 2–4 is typical.' : 'Depth 1 = decision stumps, the classic AdaBoost weak learner.') + '</p>';
-    h += '</div></div><div class="dpfoot"><p id="ensmsg" class="err" role="alert"></p><button id="ensgo" type="button" class="btn" style="margin-left:auto">Predict →</button></div>';
+    h += '</div></div><div class="dpfoot"><p id="' + I('ensmsg') + '\" class="err" role="alert"></p><button id="' + I('ensgo') + '\" type="button" class="btn" style="margin-left:auto">Predict →</button></div>';
     $('enswork').innerHTML = h;
   }
   function predictEns() {
@@ -304,8 +322,8 @@
     if (!BUILT.length) { box.innerHTML = '<p class="muted">No model yet. Build one in <b>Build a model</b>, <b>All models</b> or <b>Ensemble learning</b>, then evaluate it here.</p>'; out.hidden = true; return; }
     if (EV >= BUILT.length || EV < 0) EV = BUILT.length - 1;
     var B = BUILT[EV], p = B.P;
-    box.innerHTML = '<div class="ml-evh"><label class="ml-inl">Model <select id="evsel">' + BUILT.map(function (b, i) { return '<option value="' + i + '"' + (i === EV ? ' selected' : '') + '>' + esc(b.name) + ' → ' + esc(b.target) + '</option>'; }).join('') + '</select></label>' +
-      (p.task === 'bin' ? '<label class="ml-inl ml-thr">Threshold <input id="evthr" type="range" min="0.05" max="0.95" step="0.05" value="' + B.thr + '"><b id="evthrv">' + B.thr.toFixed(2) + '</b><span class="muted">probability ≥ threshold → ' + esc(p.classes[p.pos]) + '</span></label>' : '') + '</div>';
+    box.innerHTML = '<div class="ml-evh"><label class="ml-inl">Model <select id="' + I('evsel') + '\">' + BUILT.map(function (b, i) { return '<option value="' + i + '"' + (i === EV ? ' selected' : '') + '>' + esc(b.name) + ' → ' + esc(b.target) + '</option>'; }).join('') + '</select></label>' +
+      (p.task === 'bin' ? '<label class="ml-inl ml-thr">Threshold <input id="' + I('evthr') + '\" type="range" min="0.05" max="0.95" step="0.05" value="' + B.thr + '"><b id="' + I('evthrv') + '\">' + B.thr.toFixed(2) + '</b><span class="muted">probability ≥ threshold → ' + esc(p.classes[p.pos]) + '</span></label>' : '') + '</div>';
     evalOut();
   }
   // ---------- evaluation dashboard (black + one green accent) ----------
@@ -372,18 +390,247 @@
           (te.Accuracy > 0.8 && te.Recall < 0.4 ? '<li><b>Watch</b><span>Accuracy is high but Recall is low: with few ' + P1 + ' rows, “always No” is already accurate. Judge by Recall, F1, AUC.</span></li>' : '') + '</ol></section>';
       }
     }
+    if (cfg.s4 && B.tunedFrom) h += impact(B);
     out.innerHTML = h + '</div>'; out.hidden = false;
+  }
+
+  // ---------- Session 4: hyperparameter tuning (by hand · Grid Search · Randomized Search) ----------
+  // what each option does, shown next to it on the Session 4 page
+  var PDESC = {
+    maxDepth: 'how many questions in a row a tree may ask · deeper = more detail, more overfitting',
+    minLeaf: 'smallest group a leaf may hold · bigger = smoother model, less overfitting',
+    nTrees: 'how many trees are combined · more = more stable, slower',
+    maxFeatures: 'features each split may look at · fewer = more different trees',
+    lr: 'size of each correction step · smaller needs more trees, usually generalises better',
+    subsample: 'share of the rows each tree sees · below 1 adds randomness against overfitting',
+    colsample: 'share of the features each tree sees',
+    lambda: 'L2 penalty on leaf values · bigger = more cautious leaves',
+    gamma: 'minimum gain a split must bring · bigger = fewer splits',
+    maxLeaves: 'leaves per tree (LightGBM grows the best leaf first)',
+    C: 'inverse of the penalty · small C = simpler model, large C = follows the Training rows closely',
+    k: 'neighbours that vote · small k = noisy, large k = smooth',
+    weights: 'uniform: every neighbour 1 vote · distance: closer neighbours count more',
+    epochs: 'passes over the Training rows',
+    hidden: 'neurons in the hidden layer · more = more flexible',
+    l2: 'penalty on the weights against overfitting',
+    alphaSplit: 'p-value a split must beat · smaller = fewer, stronger splits',
+    alphaMerge: 'p-value above which categories are merged into one branch',
+    alpha: 'penalty strength · bigger = simpler model'
+  };
+  // values Grid Search tries; Randomized Search draws from the range [smallest, largest] of the same list
+  var SPACE = {
+    tree: { maxDepth: '3, 5, 8, 12', minLeaf: '1, 5, 20, 50' },
+    chaid: { maxDepth: '2, 3, 5, 8', alphaSplit: '0.01, 0.05, 0.1', alphaMerge: '0.01, 0.05, 0.1' },
+    logit: { C: '0.01, 0.1, 1, 10, 100' },
+    rf: { nTrees: '50, 100, 200', maxDepth: '4, 8, 12, 20', minLeaf: '1, 2, 5, 10', maxFeatures: 'sqrt, log2, 1/3, all' },
+    gb: { nTrees: '50, 100, 200', lr: '0.03, 0.1, 0.3', maxDepth: '2, 3, 4', subsample: '0.7, 1' },
+    xgb: { nTrees: '50, 100, 200', lr: '0.05, 0.1, 0.3', maxDepth: '3, 4, 6', lambda: '0, 1, 5', gamma: '0, 0.1', subsample: '0.8, 1', colsample: '0.8, 1' },
+    lgbm: { nTrees: '50, 100, 200', lr: '0.05, 0.1, 0.3', maxLeaves: '15, 31, 63', minLeaf: '10, 20, 40', lambda: '0, 1', colsample: '0.8, 1' },
+    cat: { nTrees: '100, 300', lr: '0.05, 0.1, 0.3', maxDepth: '4, 6, 8', lambda: '1, 3, 10' },
+    mlp: { hidden: '8, 16, 32, 64', epochs: '50, 100, 200', lr: '0.001, 0.003, 0.01', l2: '0, 0.0001, 0.001' },
+    ada: { nTrees: '25, 50, 100, 200', lr: '0.1, 0.5, 1', maxDepth: '1, 2, 3' },
+    knn: { k: '3, 5, 7, 11, 15, 25', weights: 'uniform, distance' },
+    svm: { C: '0.01, 0.1, 1, 10', epochs: '20, 40' }
+  };
+  var TUNE_ON = { tree: ['maxDepth', 'minLeaf'], chaid: ['maxDepth', 'alphaSplit'], logit: ['C'], rf: ['maxDepth', 'minLeaf'], gb: ['lr', 'maxDepth'], xgb: ['lr', 'maxDepth'], lgbm: ['lr', 'maxLeaves'], cat: ['lr', 'maxDepth'], mlp: ['hidden', 'lr'], ada: ['nTrees', 'lr'], knn: ['k', 'weights'], svm: ['C'] };
+  var LOGP = { C: 1, lr: 1, alpha: 1, l2: 1, alphaSplit: 1, alphaMerge: 1 };
+  var TMET = { reg: [['RMSE', 'RMSE', false], ['MAE', 'MAE', false], ['R2', 'R²', true]], cls: [['AUC', 'AUC', true], ['Accuracy', 'Accuracy', true], ['F1', 'F1 score', true], ['Recall', 'Recall', true]] };
+  function tuneState(id) {
+    S.tune = S.tune || {}; var t = S.tune[id];
+    if (!t) { t = S.tune[id] = { on: {}, vals: {} }; var sp = SPACE[id] || {}; (ML.algo(id).params || []).forEach(function (q) { t.vals[q.k] = sp[q.k] || String(q.def); t.on[q.k] = (TUNE_ON[id] || []).indexOf(q.k) >= 0; }); }
+    return t;
+  }
+  function tmet() { var L = TMET[taskOf() === 'reg' ? 'reg' : 'cls']; if (!S.tmetric || !L.some(function (m) { return m[0] === S.tmetric; })) S.tmetric = L[0][0]; return L; }
+  function parseVals(q, txt) {
+    var parts = String(txt).split(/[,;]+/).map(function (s) { return s.trim(); }).filter(Boolean), out = [];
+    parts.forEach(function (v) { if (q.opts) { if (q.opts.indexOf(v) >= 0 && out.indexOf(v) < 0) out.push(v); } else { var x = +v; if (isFinite(x)) { x = Math.min(q.max, Math.max(q.min, x)); if (out.indexOf(x) < 0) out.push(x); } } });
+    return out;
+  }
+  function space(id) { var t = tuneState(id); return ML.algo(id).params.filter(function (q) { return t.on[q.k]; }).map(function (q) { return { k: q.k, q: q, vals: parseVals(q, t.vals[q.k]) }; }).filter(function (s) { return s.vals.length; }); }
+  function gridOf(sp) { var out = [{}]; sp.forEach(function (s) { var n = []; out.forEach(function (o) { s.vals.forEach(function (v) { var c = Object.assign({}, o); c[s.k] = v; n.push(c); }); }); out = n; }); return out; }
+  function randOf(sp, n, seed) {
+    var r = ML.rng(seed + 101), out = [], seen = {}, tries = 0;
+    while (out.length < n && tries++ < n * 30) {
+      var c = {};
+      sp.forEach(function (s) {
+        if (s.q.opts) { c[s.k] = s.vals[Math.floor(r() * s.vals.length)]; return; }
+        var lo = Math.min.apply(null, s.vals), hi = Math.max.apply(null, s.vals), v;
+        if (lo === hi) v = lo; else if (LOGP[s.k] && lo > 0) v = Math.exp(Math.log(lo) + r() * (Math.log(hi) - Math.log(lo))); else v = lo + r() * (hi - lo);
+        v = s.q.step >= 1 ? Math.round(v) : +v.toPrecision(3); c[s.k] = v;
+      });
+      var key = JSON.stringify(c); if (!seen[key]) { seen[key] = 1; out.push(c); }
+    }
+    return out;
+  }
+  function foldsOf(p, k) { var r = ML.rng(p.seed + 11), a = p.tr.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } var F = []; for (var f = 0; f < k; f++) F.push(a.filter(function (x, q) { return q % k === f; })); return F; }
+  function foldScore(p, id, prm, F, f, metric) {
+    var val = F[f], trn = []; F.forEach(function (x, g) { if (g !== f) trn = trn.concat(x); });
+    var m = ML.fit(p, id, prm, trn, p.seed + f), pr = { pred: new Array(p.n), proba: p.task === 'reg' ? null : new Array(p.n) };
+    val.forEach(function (i) { var v = m.score(i); if (p.task === 'reg') pr.pred[i] = v; else { pr.proba[i] = v; var b = 0; for (var c = 1; c < v.length; c++) if (v[c] > v[b]) b = c; pr.pred[i] = b; } });
+    var M = p.task === 'reg' ? ML.regMetrics(p.y, pr.pred, val) : ML.clsMetrics(p, pr, val);
+    return M[metric];
+  }
+  function fmtP(v) { return typeof v === 'number' ? (Math.abs(v) >= 100 || v === Math.round(v) ? String(Math.round(v * 1000) / 1000) : String(+v.toPrecision(3))) : String(v); }
+  function tuneUI(id) {
+    var a = ML.algo(id); if (!a.params.length) return '<div class="ml-tune"><p class="dpk">HYPERPARAMETER TUNING</p><p class="muted ml-hint">' + esc(a.name) + ' has no options to tune. Choose a model with options (Decision Tree, Random Forest, Gradient Boosting, KNN …).</p></div>';
+    var t = tuneState(id), L = tmet(), sp = space(id), nG = gridOf(sp).length;
+    var h = '<div class="ml-tune"><p class="dpk">HYPERPARAMETER TUNING · the search tries options with ' + (S.folds || 3) + '-fold cross-validation on the Training rows</p>' +
+      '<table class="tn-sp"><thead><tr><th>Search</th><th>Hyperparameter</th><th>Values to try <small>Grid: every value · Randomized: any value between the smallest and the largest</small></th></tr></thead><tbody>' +
+      a.params.map(function (q) { return '<tr' + (t.on[q.k] ? ' class="on"' : '') + '><td><input type="checkbox" data-tn-on="' + q.k + '"' + (t.on[q.k] ? ' checked' : '') + ' aria-label="Search ' + esc(q.label) + '"></td><td><b>' + esc(q.label) + '</b><small>' + esc(PDESC[q.k] || '') + '</small></td><td><input type="text" data-tn-v="' + q.k + '" value="' + esc(t.vals[q.k]) + '"' + (q.opts ? ' title="Choose from: ' + esc(q.opts.join(', ')) + '"' : '') + '></td></tr>'; }).join('') + '</tbody></table>' +
+      '<div class="tn-ctl"><label>Score <select data-tn="metric">' + L.map(function (m) { return '<option value="' + m[0] + '"' + (S.tmetric === m[0] ? ' selected' : '') + '>' + m[1] + (m[2] ? ' (higher is better)' : ' (lower is better)') + '</option>'; }).join('') + '</select></label>' +
+      '<label>Folds (k) <input type="number" data-tn="folds" min="2" max="10" step="1" value="' + (S.folds || 3) + '"></label><label>Randomized tries <input type="number" data-tn="iter" min="2" max="60" step="1" value="' + (S.iter || 10) + '"></label></div>' +
+      '<p class="muted ml-hint" id="' + I('tncount') + '">Grid Search: <b>' + nG + '</b> combinations × ' + (S.folds || 3) + ' folds = <b>' + nG * (S.folds || 3) + '</b> fits. Randomized Search: <b>' + Math.min(S.iter || 10, 999) + '</b> random combinations × ' + (S.folds || 3) + ' folds. Options not ticked keep the value in Options above.</p></div>';
+    return h;
+  }
+  function tuneCount() { var e = $('tncount'); if (!e) return; var sp = space(S.algo), nG = gridOf(sp).length, k = S.folds || 3; e.innerHTML = 'Grid Search: <b>' + nG + '</b> combinations × ' + k + ' folds = <b>' + nG * k + '</b> fits. Randomized Search: <b>' + (S.iter || 10) + '</b> random combinations × ' + k + ' folds. Options not ticked keep the value in Options above.'; }
+  function search(kind) {
+    var msg = $('mbmsg'), err = check(); msg.textContent = err; if (err || busy) return;
+    var id = S.algo, a = ML.algo(id), sp = space(id);
+    if (!sp.length) { msg.textContent = 'Tick at least one hyperparameter to search and give it values.'; return; }
+    var k = Math.max(2, Math.min(10, S.folds || 3)), metric = S.tmetric, hi = tmet().filter(function (m) { return m[0] === metric; })[0][2];
+    var base = Object.assign(ML.defaults(id), S.prm[id] || {});
+    var C = kind === 'grid' ? gridOf(sp) : randOf(sp, Math.max(2, Math.min(60, S.iter || 10)), S.seed);
+    if (kind === 'grid' && C.length * k > 400) { msg.textContent = 'The grid has ' + C.length + ' combinations (' + C.length * k + ' fits): untick a hyperparameter or give fewer values (at most 400 fits).'; return; }
+    var p = prep(), F = foldsOf(p, k), res = C.map(function (c) { return { prm: c, sc: [] }; }), total = C.length * k, done = 0, t0 = performance.now();
+    busy = true; var btns = ['mbgo', 'tngrid', 'tnrand'].map(function (x) { return $(x); }); btns.forEach(function (b) { if (b) b.disabled = true; });
+    var g = $(kind === 'grid' ? 'tngrid' : 'tnrand'), bar = $('tnbar');
+    if (bar) { bar.hidden = false; bar.firstChild.style.width = '0%'; }
+    (function step() {
+      if (done >= total) return finish();
+      var ci = Math.floor(done / k), f = done % k;
+      g.textContent = (kind === 'grid' ? 'Grid' : 'Randomized') + ' Search · fit ' + (done + 1) + ' / ' + total + '…';
+      later(function () {
+        try { res[ci].sc.push(foldScore(p, id, Object.assign({}, base, res[ci].prm), F, f, metric)); }
+        catch (e) { res[ci].err = e.message; }
+        done++; if (bar) bar.firstChild.style.width = (100 * done / total).toFixed(1) + '%'; step();
+      });
+    })();
+    function finish() {
+      res.forEach(function (r) { var s = r.sc.filter(function (v) { return !isNaN(v); }); r.mean = s.length ? s.reduce(function (x, y) { return x + y; }, 0) / s.length : NaN; r.sd = s.length > 1 ? Math.sqrt(s.reduce(function (x, y) { return x + (y - r.mean) * (y - r.mean); }, 0) / (s.length - 1)) : 0; });
+      var ok = res.filter(function (r) { return !isNaN(r.mean); }).sort(function (x, y) { return hi ? y.mean - x.mean : x.mean - y.mean; });
+      if (!ok.length) { msg.textContent = 'The search could not score any combination.'; return done2(); }
+      var best = ok[0], secs = (performance.now() - t0) / 1000;
+      g.textContent = 'Building the default and the tuned model…';
+      later(function () {
+        try {
+          var B0 = run({ kind: 'single', id: id, prm: ML.defaults(id), name: a.name + ' · default', short: a.short + 'def' });
+          var B1 = run({ kind: 'single', id: id, prm: Object.assign({}, base, best.prm), name: a.name + ' · tuned (' + (kind === 'grid' ? 'Grid' : 'Randomized') + ')', short: a.short + (kind === 'grid' ? 'grid' : 'rand') });
+          B1.tunedFrom = B0; B1.search = { kind: kind, metric: metric, hi: hi, k: k, sp: sp, rows: ok, all: res, best: best, secs: secs, fits: total, base: base };
+          BUILT.push(B0); BUILT.push(B1); addColumns(B1); tuneResult(B1);
+        } catch (e) { msg.textContent = 'Could not build the tuned model: ' + e.message; }
+        done2();
+      });
+    }
+    function done2() { busy = false; btns = ['mbgo', 'tngrid', 'tnrand'].map(function (x) { return $(x); }); btns.forEach(function (b) { if (b) b.disabled = false; }); var a1 = $('tngrid'), a2 = $('tnrand'); if (a1) a1.textContent = 'Grid Search →'; if (a2) a2.textContent = 'Randomized Search →'; if (bar) bar.hidden = true; }
+  }
+  // heat map (grid) or scatter (randomized) of the cross-validation score over the first two searched options
+  function searchViz(R) {
+    var sp = R.sp, rows = R.all.filter(function (r) { return !isNaN(r.mean); }), vals = rows.map(function (r) { return r.mean; }), lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), d = hi - lo || 1;
+    function shade(v) { var t = (v - lo) / d; if (!R.hi) t = 1 - t; return 'rgba(38,137,13,' + (0.08 + 0.85 * t).toFixed(2) + ')'; }
+    function ink(v) { var t = (v - lo) / d; if (!R.hi) t = 1 - t; return t > 0.55 ? '#fff' : '#000'; }
+    var fm = function (v) { return R.metric === 'RMSE' || R.metric === 'MAE' ? f2(v, Math.abs(v) < 10 ? 3 : 1) : f2(v); };
+    if (sp.length === 1) {
+      var s = sp[0], pts = rows.map(function (r) { return [r.prm[s.k], r.mean, r]; }), cat = !!s.q.opts;
+      var xs = cat ? s.vals : pts.map(function (q) { return q[0]; }), W = 520, H = 260, L = 56, T = 16, w = W - L - 18, h = H - T - 44;
+      var xl = cat ? 0 : Math.min.apply(null, xs), xh = cat ? s.vals.length - 1 : Math.max.apply(null, xs), lg = !cat && LOGP[s.k] && xl > 0;
+      function X(v) { if (cat) return L + (s.vals.length > 1 ? s.vals.indexOf(v) / (s.vals.length - 1) : 0.5) * w; var a = lg ? Math.log(v) : v, b = lg ? Math.log(xl) : xl, c = lg ? Math.log(xh) : xh; return L + (c === b ? 0.5 : (a - b) / (c - b)) * w; }
+      function Y(v) { return T + h - (v - lo) / d * h; }
+      pts.sort(function (a, b) { return X(a[0]) - X(b[0]); });
+      var g = ''; for (var q = 0; q <= 4; q++) { var v = lo + d * q / 4; g += '<line x1="' + L + '" x2="' + (L + w) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#EDEDED"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + fm(v) + '</text>'; }
+      (cat ? s.vals : pts.map(function (p) { return p[0]; })).forEach(function (v) { g += '<text x="' + X(v) + '" y="' + (T + h + 16) + '" text-anchor="middle">' + esc(fmtP(v)) + '</text>'; });
+      var line = R.kind === 'grid' && !cat ? '<path d="' + pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join('') + '" fill="none" stroke="#000" stroke-width="2"/>' : '';
+      return '<svg class="dl-roc" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Cross-validation score by ' + esc(s.q.label) + '">' + g + line + pts.map(function (p) { var b = p[2] === R.best; return '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="' + (b ? 8 : 5) + '" fill="' + (b ? '#86BC25' : '#fff') + '" stroke="#000" stroke-width="2"/>'; }).join('') +
+        '<text x="' + (L + w / 2) + '" y="' + (H - 4) + '" text-anchor="middle" class="ax">' + esc(s.q.label) + (lg ? ' (log scale)' : '') + '</text><text transform="translate(12 ' + (T + h / 2) + ') rotate(-90)" text-anchor="middle" class="ax">CV ' + esc(R.metric === 'R2' ? 'R²' : R.metric) + '</text></svg>';
+    }
+    var a = sp[0], b = sp[1];
+    if (R.kind === 'grid') {
+      // cells: a down, b across; with more options the cell keeps the best score over them
+      var cell = {}; rows.forEach(function (r) { var key = r.prm[a.k] + '|' + r.prm[b.k], c = cell[key]; if (!c || (R.hi ? r.mean > c.mean : r.mean < c.mean)) cell[key] = r; });
+      return '<div class="tn-hm"><table><thead><tr><th>' + esc(a.q.label) + ' ↓ · ' + esc(b.q.label) + ' →</th>' + b.vals.map(function (v) { return '<th>' + esc(fmtP(v)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        a.vals.map(function (va) { return '<tr><th>' + esc(fmtP(va)) + '</th>' + b.vals.map(function (vb) { var r = cell[va + '|' + vb]; if (!r) return '<td>–</td>'; return '<td class="' + (r === R.best ? 'best' : '') + '" style="background:' + shade(r.mean) + ';color:' + ink(r.mean) + '">' + fm(r.mean) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' +
+        '<p class="muted ml-hint">Every cell was tried (' + (sp.length > 2 ? 'cell = best over the other ' + (sp.length - 2) + ' option' + (sp.length > 3 ? 's' : '') + ', ' : '') + 'darker = better ' + esc(R.metric === 'R2' ? 'R²' : R.metric) + '). The outlined cell is the best combination.</p></div>';
+    }
+    // randomized: points drawn anywhere in the ranges
+    var W2 = 520, H2 = 320, L2 = 60, T2 = 16, w2 = W2 - L2 - 20, h2 = H2 - T2 - 46;
+    function ax(s) { var cat = !!s.q.opts, lo2 = cat ? 0 : Math.min.apply(null, s.vals), hi2 = cat ? s.vals.length - 1 : Math.max.apply(null, s.vals), lg = !cat && LOGP[s.k] && lo2 > 0;
+      return { cat: cat, lg: lg, f: function (v) { if (cat) return s.vals.length > 1 ? s.vals.indexOf(v) / (s.vals.length - 1) : 0.5; var x = lg ? Math.log(v) : v, l = lg ? Math.log(lo2) : lo2, u = lg ? Math.log(hi2) : hi2; return u === l ? 0.5 : (x - l) / (u - l); }, lo: lo2, hi: hi2 }; }
+    var A = ax(a), Bx = ax(b), gg = '';
+    // the grid that Grid Search would have tried, for comparison
+    a.vals.forEach(function (va) { b.vals.forEach(function (vb) { gg += '<rect x="' + (L2 + Bx.f(vb) * w2 - 3) + '" y="' + (T2 + h2 - A.f(va) * h2 - 3) + '" width="6" height="6" fill="none" stroke="#BDBDBD"/>'; }); });
+    var tk = function (s, A1, horiz) { var o = ''; (A1.cat ? s.vals : [A1.lo, A1.lg ? Math.sqrt(A1.lo * A1.hi) : (A1.lo + A1.hi) / 2, A1.hi]).forEach(function (v) { var t = A1.f(v); o += horiz ? '<text x="' + (L2 + t * w2) + '" y="' + (T2 + h2 + 16) + '" text-anchor="middle">' + esc(fmtP(v)) + '</text>' : '<text x="' + (L2 - 6) + '" y="' + (T2 + h2 - t * h2 + 4) + '" text-anchor="end">' + esc(fmtP(v)) + '</text>'; }); return o; };
+    return '<svg class="dl-roc" viewBox="0 0 ' + W2 + ' ' + H2 + '" role="img" aria-label="Randomized search points">' + '<rect x="' + L2 + '" y="' + T2 + '" width="' + w2 + '" height="' + h2 + '" fill="none" stroke="#EDEDED"/>' + gg + tk(b, Bx, true) + tk(a, A, false) +
+      rows.map(function (r) { var x = L2 + Bx.f(r.prm[b.k]) * w2, y = T2 + h2 - A.f(r.prm[a.k]) * h2, be = r === R.best; return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (be ? 9 : 6) + '" fill="' + shade(r.mean) + '" stroke="#000" stroke-width="' + (be ? 3 : 1) + '"><title>' + esc(a.q.label + ' ' + fmtP(r.prm[a.k]) + ' · ' + b.q.label + ' ' + fmtP(r.prm[b.k]) + ' → ' + fm(r.mean)) + '</title></circle>'; }).join('') +
+      '<text x="' + (L2 + w2 / 2) + '" y="' + (H2 - 4) + '" text-anchor="middle" class="ax">' + esc(b.q.label) + (Bx.lg ? ' (log)' : '') + '</text><text transform="translate(12 ' + (T2 + h2 / 2) + ') rotate(-90)" text-anchor="middle" class="ax">' + esc(a.q.label) + (A.lg ? ' (log)' : '') + '</text></svg>' +
+      '<p class="dl-leg"><span><i style="background:rgba(38,137,13,.85)"></i>tried at random · darker = better</span><span><i style="background:#fff;border:1px solid #BDBDBD"></i>the points Grid Search would try</span><span><i class="dot"></i>best</span></p>';
+  }
+  // Default vs tuned: the same metrics, Testing and Training, with the change
+  function impact(B) {
+    var B0 = B.tunedFrom; if (!B0) return '';
+    var p = B.P, reg = p.task === 'reg', thr = B.thr, M1 = reg ? B.M : ML.metrics(p, B.pr, p.task === 'bin' ? thr : null), M0 = reg ? B0.M : ML.metrics(B0.P, B0.pr, p.task === 'bin' ? thr : null);
+    var keys = reg ? [['RMSE', 'RMSE', false], ['MAE', 'MAE', false], ['R2', 'R²', true], ['MAPE', 'MAPE %', false]] : [['AUC', 'ROC AUC', true], ['Accuracy', 'Accuracy', true], ['Precision', 'Precision', true], ['Recall', 'Recall', true], ['F1', 'F1 score', true], ['Gini', 'Gini', true]];
+    var fm = function (k, v) { return reg ? (k === 'R2' ? f2(v) : k === 'MAPE' ? f2(v, 1) + '%' : f2(v, Math.abs(v) < 10 ? 3 : 1)) : (k === 'AUC' || k === 'Gini' ? f2(v) : pct(v)); };
+    var fd = function (k, d) { var s = d > 0 ? '+' : d < 0 ? '−' : '±'; d = Math.abs(d); return s + (reg ? (k === 'R2' ? f2(d) : k === 'MAPE' ? f2(d, 1) + ' pt' : f2(d, d < 10 ? 3 : 1)) : (k === 'AUC' || k === 'Gini' ? f2(d) : (100 * d).toFixed(1) + ' pt')); };
+    var gap = function (M) { return reg ? M.train.R2 - M.test.R2 : M.train.AUC - M.test.AUC; };
+    var main = keys[reg ? 0 : 0], d0 = M1.test[main[0]] - M0.test[main[0]], better = main[2] ? d0 > 0 : d0 < 0;
+    var prm0 = B0.spec.prm, prm1 = B.spec.prm, chg = Object.keys(prm1).filter(function (k) { return String(prm1[k]) !== String(prm0[k]); });
+    var mx = 0; keys.forEach(function (k) { mx = Math.max(mx, Math.abs(M0.test[k[0]]) || 0, Math.abs(M1.test[k[0]]) || 0); }); mx = mx || 1;
+    var h = '<section class="dl-p tn-imp"><p class="dl-pt">Hyperparameter tuning impact · default options → ' + esc(B.search ? (B.search.kind === 'grid' ? 'Grid Search' : 'Randomized Search') : 'options set by hand') + '</p>' +
+      '<div class="tn-ih"><div class="dl-hk"><p>' + main[1] + ' Testing</p><b>' + fm(main[0], M0.test[main[0]]) + ' → ' + fm(main[0], M1.test[main[0]]) + '</b><span class="' + (better ? 'up' : 'down') + '">' + fd(main[0], d0) + ' · ' + (better ? 'better' : Math.abs(d0) < 1e-9 ? 'no change' : 'worse') + '</span></div>' +
+      '<div class="dl-hk"><p>Overfitting gap (' + (reg ? 'R²' : 'AUC') + ' Training − Testing)</p><b>' + f2(gap(M0)) + ' → ' + f2(gap(M1)) + '</b><span>' + (gap(M1) < gap(M0) - 0.005 ? 'smaller: generalises better' : gap(M1) > gap(M0) + 0.005 ? 'larger: fits the Training rows more' : 'about the same') + '</span></div>' +
+      '<div class="dl-hk"><p>Options changed</p><b>' + chg.length + '</b><span>' + (chg.length ? chg.map(function (k) { var q = ML.algo(B.spec.id).params.filter(function (x) { return x.k === k; })[0]; return esc((q ? q.label : k) + ': ' + fmtP(prm0[k]) + ' → ' + fmtP(prm1[k])); }).join(' · ') : 'the defaults were already best') + '</span></div></div>' +
+      '<div class="dl-g2"><div><table class="citbl tn-t"><thead><tr><th>Metric</th><th>Default · Testing</th><th>Tuned · Testing</th><th>Change</th><th>Default · Training</th><th>Tuned · Training</th></tr></thead><tbody>' +
+      keys.map(function (k) { var a0 = M0.test[k[0]], a1 = M1.test[k[0]], d = a1 - a0, up = k[2] ? d > 1e-9 : d < -1e-9, dn = k[2] ? d < -1e-9 : d > 1e-9; return '<tr><td><b>' + k[1] + '</b></td><td>' + fm(k[0], a0) + '</td><td><b>' + fm(k[0], a1) + '</b></td><td class="' + (up ? 'up' : dn ? 'down' : '') + '">' + fd(k[0], d) + '</td><td class="muted">' + fm(k[0], M0.train[k[0]]) + '</td><td class="muted">' + fm(k[0], M1.train[k[0]]) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<div class="tn-bars">' + keys.filter(function (k) { return k[0] !== 'MAPE'; }).map(function (k) { var a0 = M0.test[k[0]], a1 = M1.test[k[0]], m2 = Math.max(Math.abs(a0), Math.abs(a1)) || 1; return '<div class="tn-b"><p>' + k[1] + '</p><div><i class="d" style="width:' + (100 * Math.abs(a0) / m2).toFixed(1) + '%"></i><em>' + fm(k[0], a0) + '</em></div><div><i class="t" style="width:' + (100 * Math.abs(a1) / m2).toFixed(1) + '%"></i><em>' + fm(k[0], a1) + '</em></div></div>'; }).join('') +
+      '<p class="dl-leg"><span><i style="background:#BDBDBD"></i>default · Testing</span><span><i style="background:#26890D"></i>tuned · Testing</span></p></div></div></section>';
+    return h;
+  }
+  function tuneResult(B) {
+    var R = B.search, a = ML.algo(B.spec.id), mlab = R.metric === 'R2' ? 'R²' : R.metric;
+    var fm = function (v) { return R.metric === 'RMSE' || R.metric === 'MAE' ? f2(v, Math.abs(v) < 10 ? 3 : 1) : f2(v); };
+    var h = '<p class="cik">' + (R.kind === 'grid' ? 'GRID SEARCH' : 'RANDOMIZED SEARCH') + ' · ' + esc(a.name.toUpperCase()) + ' · ' + R.all.length + ' combinations × ' + R.k + ' folds = ' + R.fits + ' fits · ' + R.secs.toFixed(1) + ' s</p>';
+    h += '<div class="dl"><div class="dl-hd"><div><p class="dl-ey">Best options<i></i></p><h3>' + R.sp.map(function (s) { return esc(s.q.label) + ' = <b>' + esc(fmtP(R.best.prm[s.k])) + '</b>'; }).join(' · ') + '</h3><p class="dl-sub">Cross-validated ' + mlab + ' on the Training rows: <b>' + fm(R.best.mean) + '</b> ± ' + fm(R.best.sd) + ' · ' + (R.hi ? 'higher' : 'lower') + ' is better · then refitted on all Training rows and checked on Testing</p></div></div>' +
+      '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">' + (R.kind === 'grid' ? 'Grid Search · every combination of the values' : 'Randomized Search · random combinations inside the ranges') + '</p>' + searchViz(R) + '</section>' +
+      '<section class="dl-p"><p class="dl-pt">Top combinations · CV ' + mlab + '</p><div class="citw"><table class="citbl tn-top"><thead><tr><th>#</th>' + R.sp.map(function (s) { return '<th>' + esc(s.q.label) + '</th>'; }).join('') + '<th>CV ' + mlab + '</th><th>± sd</th></tr></thead><tbody>' +
+      R.rows.slice(0, 10).map(function (r, i) { return '<tr class="' + (i === 0 ? 'best' : '') + '"><td>' + (i + 1) + '</td>' + R.sp.map(function (s) { return '<td>' + esc(fmtP(r.prm[s.k])) + '</td>'; }).join('') + '<td><b>' + fm(r.mean) + '</b></td><td class="muted">' + fm(r.sd) + '</td></tr>'; }).join('') + '</tbody></table></div></section></div>' + impact(B) + '</div>';
+    var k = BUILT.indexOf(B);
+    h += '<div class="dup-act"><button type="button" class="btn" data-ml="eval" data-k="' + k + '">Evaluate the tuned model →</button><button type="button" class="btn ghostb" data-ml="deploy" data-k="' + k + '">' + (DEP.indexOf(B) >= 0 ? '✓ In deployment' : '＋ Add to deployment') + '</button>' + (window.TreeView && TreeView.has(B) ? '<button type="button" class="btn ghostb" data-ml="tree" data-k="' + k + '">🌳 Tree</button>' : '') + '<button type="button" class="btn ghostb" data-ml="open">Open data with predictions ↗</button></div>';
+    var o = $('mbout'); o.innerHTML = h; o.hidden = false; setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
+  }
+
+  // ---------- Session 4: deployment list ----------
+  var DEP = [], depCbs = [];
+  function addDeploy(B, btn) { if (DEP.indexOf(B) < 0) { DEP.push(B); depCbs.forEach(function (f) { try { f(); } catch (e) {} }); } if (btn) btn.textContent = '✓ In deployment'; }
+  // predictions for new rows (arrays in the column order of the data the model was built on; the target may be empty):
+  // the rows are added to that data, which is prepared and fitted again with the same settings, so the Training rows,
+  // the encoding and the model are the same as when it was built
+  function predictNew(B, newRows) {
+    var sn = B.snap, rows = sn.rows.concat(newRows), j = sn.head.indexOf(B.target);
+    rows = rows.map(function (r, q) { if (q < sn.rows.length) return r; var o = r.slice(); while (o.length < sn.head.length) o.push(''); if (j >= 0) o[j] = ''; return o; });
+    var P2 = ML.prep(sn.head, rows, B.target, B.P.feats, { train: B.setup.train / 100, seed: B.setup.seed, positive: B.setup.pos });
+    var m = B.spec.kind === 'single' ? ML.fit(P2, B.spec.id, B.spec.prm) : ML.fitEnsemble(P2, B.spec);
+    return newRows.map(function (r, q) {
+      var i = sn.rows.length + q, v = m.score(i);
+      if (P2.task === 'reg') return { pred: v };
+      var b = 0; for (var c = 1; c < v.length; c++) if (v[c] > v[b]) b = c;
+      if (P2.task === 'bin') { var pp = v[P2.pos]; return { pred: pp >= (B.thr || 0.5) ? P2.classes[P2.pos] : P2.classes[1 - P2.pos], prob: pp, probOf: P2.classes[P2.pos] }; }
+      return { pred: P2.classes[b], prob: v[b], probOf: 'predicted class' };
+    });
   }
 
   // ---------- tools: open one at a time ----------
   var TOOLS = { mbbtn: ['mbpanel', 'mbout'], ensbtn: ['enspanel', 'ensout'], evbtn: ['evpanel', 'evout'] };
+  // Session 4 also has Cluster analysis, Association rules (c4.js) and Deployment (dep4.js): one tool open at a time
+  if (cfg.s4) { TOOLS.clbtn = ['clpanel', 'clout']; TOOLS.arbtn = ['arpanel', 'arout']; TOOLS.dpbtn = ['dppanel', 'dpout']; }
+  var NOSETUP = { evbtn: 1, clbtn: 1, arbtn: 1, dpbtn: 1 };
   // Build a model shows four steps: 1 Prepare data · 2 Target, features, partition · 3 Compare all models · 4 Choose an algorithm
   var MBX = ['mbh1', 'appanel', 'mbh2', 'mbh3', 'allpanel', 'mbh4'];
   function openTool(id) {
     Object.keys(TOOLS).forEach(function (k) { var on = k === id && $(TOOLS[k][0]).hidden; $(k).setAttribute('aria-expanded', on ? 'true' : 'false'); $(TOOLS[k][0]).hidden = !on; if (!on) $(TOOLS[k][1]).hidden = true; });
-    var any = !$(TOOLS[id][0]).hidden; $('s3setup').hidden = !any || id === 'evbtn';
+    var any = !$(TOOLS[id][0]).hidden; $('s3setup').hidden = !any || !!NOSETUP[id];
+    var ap = document.getElementById('appanel'), h1 = $('mbh1'); if (ap && h1 && h1.nextElementSibling !== ap) h1.parentNode.insertBefore(ap, h1.nextSibling);
     var mb = !$('mbpanel').hidden; MBX.forEach(function (k) { if ($(k)) $(k).hidden = !mb; }); if (!mb) $('allout').hidden = true;
     if (!any) return;
+    if (NOSETUP[id] && id !== 'evbtn') { setTimeout(function () { $(TOOLS[id][0]).scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); return; }
     if (id !== 'evbtn') renderSetup();
     refreshTools();
     if (id === 'mbbtn' && ALL && ALL.target === S.target) renderRank();
@@ -418,22 +665,26 @@
     Object.keys(TOOLS).forEach(function (k) { $(k).addEventListener('click', function () { openTool(k); }); });
     var setup = $('s3setup');
     setup.addEventListener('change', onSetup);
-    setup.addEventListener('input', function (e) { if (e.target.id === 's3fsearch') { var q = e.target.value.toLowerCase(); $('s3flist').querySelectorAll('label').forEach(function (l) { l.hidden = q && l.textContent.toLowerCase().indexOf(q) < 0; }); } else if (e.target.id === 's3train') onSetup(e); });
+    setup.addEventListener('input', function (e) { if (e.target.id === I('s3fsearch')) { var q = e.target.value.toLowerCase(); $('s3flist').querySelectorAll('label').forEach(function (l) { l.hidden = q && l.textContent.toLowerCase().indexOf(q) < 0; }); } else if (e.target.id === I('s3train')) onSetup(e); });
     setup.addEventListener('click', function (e) { var b = e.target.closest('[data-fs]'); if (!b) return; var all = b.getAttribute('data-fs') === 'all'; $('s3flist').querySelectorAll('label:not([hidden]) input').forEach(function (c) { c.checked = all; S.feats[c.value] = all; }); countF(); });
     var sess = $('sess3');
     sess.addEventListener('click', function (e) {
       var b;
       if ((b = e.target.closest('[data-algo]')) && !b.disabled) { S.algo = b.getAttribute('data-algo'); renderBuild(); return; }
       if ((b = e.target.closest('[data-reset]'))) { var id = b.getAttribute('data-reset') === 'p' && !$('enspanel').hidden ? S.ens : S.algo; S.prm[id] = ML.defaults(id); refreshTools(); return; }
-      if (e.target.closest('#mbgo')) return predictSingle();
-      if (e.target.closest('#allgo')) return buildAll();
-      if (e.target.closest('#ensgo')) return predictEns();
+      if (e.target.closest('#' + I('mbgo'))) return predictSingle();
+      if (e.target.closest('#' + I('tngrid'))) return search('grid');
+      if (e.target.closest('#' + I('tnrand'))) return search('rand');
+      if (e.target.closest('#' + I('allgo'))) return buildAll();
+      if (e.target.closest('#' + I('ensgo'))) return predictEns();
       if ((b = e.target.closest('[data-rank]'))) { S.rankBy = b.getAttribute('data-rank'); renderAll(); renderRank(); return; }
       if ((b = e.target.closest('[data-on]'))) { S.rankOn = b.getAttribute('data-on'); renderAll(); renderRank(); return; }
       if ((b = e.target.closest('[data-ens]')) && !b.disabled) { S.ens = b.getAttribute('data-ens'); renderEns(); return; }
       if ((b = e.target.closest('[data-ml]'))) {
         var a = b.getAttribute('data-ml');
         if (a === 'open') { var f = $('b-full'); if (f) f.click(); }
+        if (a === 'deploy') addDeploy(BUILT[+b.getAttribute('data-k')], b);
+        if (a === 'depall') { var Bd = ALL.list[+b.getAttribute('data-i')]; if (BUILT.indexOf(Bd) < 0) BUILT.push(Bd); addDeploy(Bd); b.textContent = '✓ Deployed'; }
         if (a === 'eval') { EV = +b.getAttribute('data-k'); openEval(); }
         if (a === 'addpred') { var B = ALL.list[+b.getAttribute('data-i')]; if (BUILT.indexOf(B) < 0) BUILT.push(B); addColumns(B); b.textContent = '✓ Added'; }
         if (a === 'tree') TreeView.open(BUILT[+b.getAttribute('data-k')]);
@@ -447,14 +698,22 @@
       if ((k = t.getAttribute('data-eo'))) { S.ensOpt[k] = t.tagName === 'SELECT' ? t.value : +t.value; if (k === 'base') { /* keep */ } }
       if ((k = t.getAttribute('data-em'))) S.ensOpt.models[k] = t.checked;
       if ((k = t.getAttribute('data-all'))) S.allSel[k] = t.checked;
-      if (t.id === 'evsel') { EV = +t.value; renderEval(); }
+      if ((k = t.getAttribute('data-tn-on'))) { tuneState(S.algo).on[k] = t.checked; t.closest('tr').classList.toggle('on', t.checked); tuneCount(); }
+      if ((k = t.getAttribute('data-tn-v'))) { tuneState(S.algo).vals[k] = t.value; tuneCount(); }
+      if ((k = t.getAttribute('data-tn'))) { if (k === 'metric') S.tmetric = t.value; if (k === 'folds') S.folds = Math.max(2, Math.min(10, Math.round(+t.value) || 3)); if (k === 'iter') S.iter = Math.max(2, Math.min(60, Math.round(+t.value) || 10)); tuneCount(); }
+      if (t.id === I('evsel')) { EV = +t.value; renderEval(); }
     });
-    sess.addEventListener('input', function (e) { if (e.target.id === 'evthr') { var B = BUILT[EV]; B.thr = +e.target.value; $('evthrv').textContent = B.thr.toFixed(2); evalOut(); } });
+    sess.addEventListener('input', function (e) { if (e.target.id === I('evthr')) { var B = BUILT[EV]; B.thr = +e.target.value; $('evthrv').textContent = B.thr.toFixed(2); evalOut(); } });
     // the Data steps bar lives in the session that is showing
-    var bar = $('stepsbar'), slot2 = bar && bar.parentNode, slot3 = $('stepslot3');
-    function place() { if (!bar || !slot3) return; if (!sess.hidden) slot3.appendChild(bar); else if (bar.parentNode !== slot2 && slot2) slot2.insertBefore(bar, $('cipanel')); }
+    var bar = $('stepsbar'), cip = $('cipanel'), slot2 = cip && cip.parentNode, slot3 = $('stepslot3');
+    function place() { if (!bar || !slot3) return; if (!sess.hidden) slot3.appendChild(bar); else if (bar.parentNode === slot3 && slot2) slot2.insertBefore(bar, cip); }
     new MutationObserver(place).observe(sess, { attributes: true, attributeFilter: ['hidden'] }); place();
   }
+  if (cfg.s4) window.HRDeploy = { list: function () { return DEP.slice(); }, built: function () { return BUILT.slice(); }, add: function (B) { addDeploy(B); }, remove: function (B) { var i = DEP.indexOf(B); if (i >= 0) DEP.splice(i, 1); depCbs.forEach(function (f) { try { f(); } catch (e) {} }); },
+    onChange: function (f) { depCbs.push(f); }, predict: predictNew, open: function () { openTool('dpbtn'); }, metrics: mainMetric };
   function openEval() { if ($('evpanel').hidden) openTool('evbtn'); else renderEval(); setTimeout(function () { $('evpanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 40); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+  }
+  page({ pre: '', sess: 'sess3' });
+  if (document.getElementById('sess4')) page({ pre: 'x4', sess: 'sess4', s4: true });
 })();

@@ -216,7 +216,7 @@
   // ---------- UI ----------
   function targets() { var t = site().table(); return ML.colInfo(t.head, t.rows).filter(function (c) { return !c.constant && !c.id; }).map(function (c) { return c.name; }); }
   function pickTarget() {
-    var L = targets(), s3 = $('s3target');
+    var L = targets(), s3 = tsel();
     if (s3 && L.indexOf(s3.value) >= 0) return (target = s3.value);
     if (target && L.indexOf(target) >= 0) return target;
     return (target = L.indexOf('Attrition') >= 0 ? 'Attrition' : L[L.length - 1]);
@@ -365,6 +365,8 @@
     document.head.appendChild(s);
   }
 
+  // the target select of the session showing (Session 3 or 4: the panel moves with the session)
+  function tsel() { var m = document.querySelector('#sess4:not([hidden])'); return m ? $('x4s3target') : $('s3target'); }
   function mount() {
     if (!$('appanel')) return;
     var wait = setInterval(function () {
@@ -375,7 +377,7 @@
     // shown as step 1 of Build a model: draw whenever the panel opens
     new MutationObserver(function () { if (!$('appanel').hidden) render(); }).observe($('appanel'), { attributes: true, attributeFilter: ['hidden'] });
     // the target is shared with step 2 (Target, features and partition)
-    document.addEventListener('change', function (e) { if (e.target.id === 's3target' && e.target.value !== target) { newTarget(e.target.value); if (!$('appanel').hidden) render(); } });
+    document.addEventListener('change', function (e) { if ((e.target.id === 's3target' || e.target.id === 'x4s3target') && e.target.value !== target) { newTarget(e.target.value); if (!$('appanel').hidden) render(); } });
     $('appanel').addEventListener('click', function (e) {
       var b;
       if (e.target.closest('#apgo')) return runAll();
@@ -385,7 +387,7 @@
     });
     $('appanel').addEventListener('change', function (e) {
       if (e.target.id !== 'aptarget') return; newTarget(e.target.value);
-      var s3 = $('s3target'); if (s3 && s3.value !== target) { s3.value = target; s3.dispatchEvent(new Event('change', { bubbles: true })); }
+      var s3 = tsel(); if (s3 && s3.value !== target) { s3.value = target; s3.dispatchEvent(new Event('change', { bubbles: true })); }
       render(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();

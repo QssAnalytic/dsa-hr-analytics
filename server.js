@@ -6,7 +6,7 @@ const ROOT = __dirname, PORT = process.env.PORT || 3000;
 const API = (process.env.DSA_API || "https://backend-staging-aff7.up.railway.app/api").replace(/\/$/, "");
 const GATE = process.env.LAB_GATE !== "off";  // LAB_GATE=off only for local testing
 const COOKIE = "dsa_lab", AGE = 12 * 3600;
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".json": "application/json", ".csv": "text/csv; charset=utf-8",
+const TYPES = { ".wasm": "application/wasm", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".json": "application/json", ".csv": "text/csv; charset=utf-8",
   ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".pdf": "application/pdf", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8" };
 
 // ---- access -------------------------------------------------------------------
