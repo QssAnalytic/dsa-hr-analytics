@@ -533,7 +533,7 @@
     var NP = numParts(R);
     if (!C.sx || !NP.some(function (p) { return p.name === C.sx; })) C.sx = NP[0] ? NP[0].name : null;
     if (!C.sy || !NP.some(function (p) { return p.name === C.sy; }) || C.sy === C.sx) C.sy = NP[1] ? NP[1].name : C.sx;
-    h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Anomaly index</p>' + hist + '</section><section class="dl-p"><p class="dl-pt">Scatter plot</p>' + (NP.length ? '<div class="c4-axs"><label>X <select data-sx>' + NP.map(function (p) { return '<option' + (p.name === C.sx ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label><label>Y <select data-sy>' + NP.map(function (p) { return '<option' + (p.name === C.sy ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label></div><div id="x4ansc">' + anScatter(R) + '</div>' : '<p class="muted">No numerical feature to plot.</p>') + '</section></div>';
+    h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Anomaly index</p>' + hist + '</section></div>';
     // most unusual rows with their reasons
     var show = R.ord.slice(0, Math.min(25, Math.max(na, 10)));
     function why(i2, r) { var k2 = R.reason(i2, r), pt = M.parts[k2], c = R.contrib[i2], s = c.reduce(function (x, y) { return x + y; }, 0), g = R.lab[i2];
