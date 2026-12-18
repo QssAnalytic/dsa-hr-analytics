@@ -418,8 +418,7 @@
   }
   function clusterOut(R) {
     var M = R.M, k = R.k, nm = names(k), P = importanceOf(profiles(M, R.lab, k)), q = R.sil.avg, small = Math.min.apply(null, R.sizes), big = Math.max.apply(null, R.sizes);
-    var h = '<div class="dl"><div class="dl-hd"><div><p class="dl-ey">' + (R.algo === 'kmeans' ? 'K-Means' : 'TwoStep') + ' · cluster analysis<i></i></p><h3>' + k + ' clusters · ' + M.n.toLocaleString('en-US') + ' rows · ' + R.F.length + ' features</h3><p class="dl-sub">' + (R.algo === 'kmeans' ? 'k = ' + k + ' chosen by you · best of 6 k-means++ starts' : 'k = ' + k + ' chosen automatically from ' + R.pre + ' pre-clusters') + ' · ' + R.ms + ' ms</p></div>' +
-      '<div class="dl-hk"><p>Cluster quality</p><b>' + f2(q) + '</b><span>silhouette · ' + (q < 0.25 ? 'Poor' : q < 0.5 ? 'Fair' : 'Good') + '</span></div><div class="dl-hk"><p>Size ratio</p><b>' + f2(big / small, 1) + '</b><span>largest ' + big + ' ÷ smallest ' + small + '</span></div></div>';
+    var h = '<div class="dl">';
     h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Cluster sizes</p><div class="c4-dn">' + donut(R.sizes, nm, String(M.n.toLocaleString('en-US')), 'rows') + '</div></section><section class="dl-p"><p class="dl-pt">Cluster quality</p>' + quality(q) + '</section></div>';
     h += '<section class="dl-p dl-pi"><p class="dl-pt">Profiles</p>' + heat(P, k, nm) + '</section>';
     var NP = numParts(R), Pn = P.filter(function (x) { return x.type === 'num'; }).slice(0, 4), Pall = P.filter(function (x) { return x.type === 'num'; }), panes = [];
@@ -460,8 +459,7 @@
   }
   function kohOut(R) {
     var cs = cols().filter(function (c) { return !c.id || c.name === C.label; });
-    var h = '<div class="dl"><div class="dl-hd"><div><p class="dl-ey">Kohonen · self-organizing map<i></i></p><h3>' + R.W + ' × ' + R.H + ' map · ' + R.M.n.toLocaleString('en-US') + ' rows · ' + R.F.length + ' features</h3><p class="dl-sub">Neighbouring cells hold similar rows · ' + R.ms + ' ms</p></div>' +
-      '<div class="dl-hk"><p>Cells used</p><b>' + new Set(Array.from(R.lab)).size + ' / ' + R.W * R.H + '</b><span>cells with at least one row</span></div><div class="dl-hk"><p>Quantization error</p><b>' + f2(R.qe) + '</b><span>mean distance of a row to its cell</span></div></div>';
+    var h = '<div class="dl">';
     h += '<section class="dl-p dl-pi"><p class="dl-pt">Kohonen map</p><div id="x4kmap">' + kmap(R) + '</div></section>';
     h += '<div class="c4-act">' + newCols(R) + '<div class="dup-act"><button type="button" class="btn" data-c4="open">Open data with the map position ↗</button></div></div></div>';
     var o = $('x4clout'); o.innerHTML = h; o.hidden = false; setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
@@ -520,8 +518,7 @@
   }
   function anOut(R) {
     var M = R.M, n = M.n, na = R.flag.reduce(function (x, y) { return x + y; }, 0), T = table(), idc = cols().filter(function (c) { return c.id; })[0], jid = idc ? idc.j : -1;
-    var h = '<div class="dl"><div class="dl-hd"><div><p class="dl-ey">Anomaly detection<i></i></p><h3>' + na + ' unusual rows of ' + n.toLocaleString('en-US') + '</h3><p class="dl-sub">' + R.k + ' peer groups (TwoStep) · ' + (C.method === 'top' ? 'top ' + C.top + '% by anomaly index' : 'anomaly index ≥ ' + C.cut) + ' · ' + R.F.length + ' features</p></div>' +
-      '<div class="dl-hk"><p>Anomalies</p><b>' + pct(na / n) + '</b><span>' + na + ' rows flagged T</span></div><div class="dl-hk"><p>Highest index</p><b>' + f2(R.idx[R.ord[0]], 1) + '</b><span>typical row = 1</span></div></div>';
+    var h = '<div class="dl">';
     // histogram of the anomaly index
     var mx = Math.min(Math.max.apply(null, Array.from(R.idx)), 30), B = 40, hb = new Array(B).fill(0), hf = new Array(B).fill(0);
     for (var i = 0; i < n; i++) { var b = Math.min(B - 1, Math.floor(Math.min(R.idx[i], mx) / mx * B)); hb[b]++; if (R.flag[i]) hf[b]++; }
