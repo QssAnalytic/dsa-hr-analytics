@@ -552,7 +552,7 @@
   }
 
   // ---------- Association rules (Apriori) ----------
-  var A = { fmt: null, id: null, item: null, flags: {}, roles: {}, minSup: 1, minConf: 20, maxAnt: 2, minLift: 1, sort: 'lift', last: null, sel: 0, q: '', key: '' };
+  var A = { fmt: null, id: null, item: null, flags: {}, roles: {}, minSup: 1, minConf: 20, maxAnt: 2, minLift: 1, sort: 'lift', tm: { lift: true }, last: null, sel: 0, q: '', key: '' };
   function guessFormat() {
     var cs = cols(), T = table(), key = T.name + '|' + T.head.join('|'); if (A.key === key) return; A.key = key;
     var fl = cs.filter(function (c) { return c.flag && !c.id; }), idc = cs.filter(function (c) { return !c.numeric || c.id; });
@@ -673,9 +673,18 @@
     [0.75, 0.6, 0.5].some(function (p) { tS = qt(sxs, p); tC = qt(sys, p); win = sc.filter(function (r, i) { return sxs[i] >= tS && sys[i] >= tC; }).length; return win >= 3; });
     var isW = function (i) { return sxs[i] >= tS && sys[i] >= tC; };
     h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Rules · support × confidence · winning rules top right</p>' + scatter(sc.map(function (r) { return 100 * r.ruleSup; }), sc.map(function (r) { return 100 * r.conf; }), function (i) { if (!isW(i)) return 'rgba(150,150,160,.35)'; var t = (sc[i].lift - 1) / Math.max(0.01, mxL - 1); return 'rgba(38,137,13,' + (0.45 + 0.55 * Math.max(0, t)).toFixed(2) + ')'; }, { thr: [tS, tC, 'Winning rules · ' + win], xl: 'Rule support %', yl: 'Confidence %', R: function (i) { return 3 + 6 * Math.max(0, (sc[i].lift - 1) / Math.max(0.01, mxL - 1)); }, stroke: function (i) { return sc[i] === sel ? '#000' : 'rgba(0,0,0,.25)'; }, op: function () { return 0.9; }, tip: function (i) { return ruleTxt(R, sc[i]) + ' · lift ' + sc[i].lift.toFixed(2); } }) + '</section>' +
-      '<section class="dl-p"><p class="dl-pt">Top 10 rules by lift</p>' + rs.slice().sort(function (a, b) { return b.lift - a.lift; }).slice(0, 10).map(function (r) { return '<div class="ml-ib c4-lb"><span title="' + esc(ruleTxt(R, r)) + '">' + esc(ruleTxt(R, r)) + '</span><i style="width:' + (100 * r.lift / mxL).toFixed(1) + '%;background:' + DGD + '"></i><em>' + f2(r.lift) + '</em></div>'; }).join('') +
+      '<section class="dl-p"><div class="c4-pbar c4-tmb">' + TM.map(function (m) { return '<button type="button" data-atm="' + m[0] + '" class="' + (A.tm[m[0]] ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div><div id="x4artop">' + topBlocks(R, rs) + '</div>' +
       '<p class="dl-pt" style="margin-top:20px">Most frequent items</p>' + R.cnt.map(function (c, i) { return [i, c]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 8).map(function (e) { return '<div class="ml-ib c4-lb"><span>' + esc(R.items[e[0]]) + '</span><i style="width:' + (100 * e[1] / R.N / (Math.max.apply(null, R.cnt) / R.N)).toFixed(1) + '%;background:#000"></i><em>' + pct(e[1] / R.N, 0) + '</em></div>'; }).join('') + '</section></div></div>';
     var o = $('x4arout'); o.innerHTML = h; o.hidden = false;
+  }
+  var TM = [['lift', 'Lift'], ['conf', 'Confidence'], ['ruleSup', 'Rule support'], ['antSup', 'Support'], ['inst', 'Instances'], ['deploy', 'Deployability']];
+  function topBlocks(R, rs) {
+    A.topData = [R, rs];
+    return TM.filter(function (m) { return A.tm[m[0]]; }).map(function (m) {
+      var k = m[0], top = rs.slice().sort(function (a, b) { return b[k] - a[k]; }).slice(0, 10), mx = top.length ? top[0][k] || 1 : 1;
+      var fmt = function (v) { return k === 'lift' ? f2(v) : k === 'inst' ? v.toLocaleString('en-US') : pct(v, 1); };
+      return '<p class="dl-pt" style="margin-top:14px">Top 10 rules by ' + m[1].toLowerCase() + '</p>' + top.map(function (r) { return '<div class="ml-ib c4-lb"><span title="' + esc(ruleTxt(R, r)) + '">' + esc(ruleTxt(R, r)) + '</span><i style="width:' + (100 * r[k] / mx).toFixed(1) + '%;background:' + DGD + '"></i><em>' + fmt(r[k]) + '</em></div>'; }).join('');
+    }).join('') || '<p class="muted" style="margin-top:14px">Select a metric above.</p>';
   }
   function matched(R, r) { // the baskets that contain the antecedent: ✓ with the consequent, ✗ without
     var out = [], hit = 0, miss2 = 0;
@@ -703,6 +712,7 @@
       if (e.target.closest('#x4clgo')) return runCl();
       if (e.target.closest('[data-cl-elbow]')) return elbow();
       if ((b = e.target.closest('[data-pt]'))) { var bar = b.closest('.c4-pbar'), key = bar.getAttribute('data-pkey'), t = b.getAttribute('data-pt'), L = C.open[key], ix = L.indexOf(t); if (ix >= 0) L.splice(ix, 1); else { L.push(t); if (L.length > 2) L.shift(); } showPanes($('x4clout'), key); return; }
+      if ((b = e.target.closest('[data-atm]'))) { var km = b.getAttribute('data-atm'); A.tm[km] = !A.tm[km]; b.classList.toggle('on', !!A.tm[km]); if (A.topData) $('x4artop').innerHTML = topBlocks(A.topData[0], A.topData[1]); return; }
       if ((b = e.target.closest('[data-c4="aopt"]'))) { A.opt = !A.opt; renderAr(); return; }
       if ((b = e.target.closest('[data-c4="kopt"]'))) { C.kopt = !C.kopt; renderCl(); return; }
       if ((b = e.target.closest('[data-c4]'))) { var f = $('b-full'); if (f) f.click(); return; }
