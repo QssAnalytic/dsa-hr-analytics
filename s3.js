@@ -262,6 +262,9 @@
       h += '<p class="ml-sub">Base models (choose 2 or more)</p><div class="chks ml-allc">' + A.filter(function (a) { return S.ens !== 'stacking' || a.id !== 'knn' || true; }).map(function (a) { return '<label><input type="checkbox" data-em="' + a.id + '"' + (o.models[a.id] ? ' checked' : '') + '><span>' + esc(a.name) + '</span></label>'; }).join('') + '</div>';
       if (S.ens === 'voting') h += reg ? '<p class="muted ml-hint">Numerical target: the prediction is the average of the models.</p>' : '<div class="ml-prm"><label><span>Voting</span><select data-eo="voting"><option value="soft"' + (o.voting !== 'hard' ? ' selected' : '') + '>soft · average the probabilities</option><option value="hard"' + (o.voting === 'hard' ? ' selected' : '') + '>hard · majority of the classes</option></select></label></div>';
       else h += '<div class="ml-prm"><label><span>Meta model</span><select disabled><option>' + (reg ? 'Linear Regression' : 'Logistic Regression') + '</option></select></label><label><span>Folds (cross-validation)</span><input type="number" data-eo="folds" min="2" max="10" step="1" value="' + (o.folds || 5) + '"></label></div><p class="muted ml-hint">The base models predict each Training row while it is held out (k folds); the meta model learns from those predictions how much to trust each model.</p>';
+    } else if (cfg.s4 && S.ens === 'gb') {
+      var bb = o.bbase || 'gb';
+      h += '<div class="ml-prm"><label><span>Algorithm</span><select data-eo="bbase"><option value="gb"' + (bb === 'gb' ? ' selected' : '') + '>Decision trees · gradient boosting</option>' + A.filter(function (a) { return a.id !== 'rf' && a.id !== 'gb' && a.id !== 'ada'; }).map(function (a) { return '<option value="' + a.id + '"' + (bb === a.id ? ' selected' : '') + '>' + esc(a.name) + ' · AdaBoost</option>'; }).join('') + '</select></label>' + (bb === 'gb' ? '</div>' + paramForm('gb', S.prm, 'p') : '<label><span>Number of models</span><input type="number" data-eo="bn" min="2" max="50" step="1" value="' + (o.bn || 10) + '"></label></div>');
     } else h += paramForm(S.ens, S.prm, 'p') + '<p class="muted ml-hint">' + (S.ens === 'rf' ? 'Features per split: sqrt = √(number of inputs), the usual choice for classification; 1/3 for regression.' : S.ens === 'gb' ? 'A lower learning rate with more trees usually generalises better; depth 2–4 is typical.' : 'Depth 1 = decision stumps, the classic AdaBoost weak learner.') + '</p>';
     if (cfg.s4) h = h.replace(/<p class="muted ml-hint">[\s\S]*?<\/p>/g, '') + '</div>';
     h += '</div></div><div class="dpfoot"><p id="' + I('ensmsg') + '\" class="err" role="alert"></p><button id="' + I('ensgo') + '\" type="button" class="btn" style="margin-left:auto">Predict →</button></div>';
@@ -276,7 +279,8 @@
       if (spec.models.length < 2) { msg.textContent = 'Choose at least two base models.'; return; }
       spec.voting = o.voting || 'soft'; spec.folds = +o.folds || 5;
       spec.name = nm + ' (' + spec.models.map(function (k) { return ML.algo(k).short; }).join(' + ') + ')'; spec.short = t === 'voting' ? 'Vote' : 'Stack';
-    } else { spec.params = Object.assign({}, S.prm[t] || ML.defaults(t)); spec.name = nm; spec.short = ML.algo(t).short; }
+    } else if (cfg.s4 && t === 'gb' && o.bbase && o.bbase !== 'gb' && ML.algosFor(taskOf()).some(function (a) { return a.id === o.bbase; })) { spec.type = 'boost'; spec.base = o.bbase; spec.n = +o.bn || 10; spec.params = S.prm[o.bbase]; spec.name = 'Boosting (' + spec.n + ' × ' + ML.algo(o.bbase).name + ')'; spec.short = 'Boost'; }
+    else { spec.params = Object.assign({}, S.prm[t] || ML.defaults(t)); spec.name = cfg.s4 && t === 'gb' ? 'Boosting (gradient boosted trees)' : nm; spec.short = ML.algo(t).short; }
     busy = true; var go = $('ensgo'); go.disabled = true; go.textContent = 'Building ' + nm + '…';
     later(function () {
       try { var B = run(spec); BUILT.push(B); addColumns(B); result(B, 'ensout'); }
@@ -813,7 +817,7 @@
       var t = e.target, k;
       if (cfg.s4 && tfChange(e)) return;
       if ((k = t.getAttribute('data-p'))) { var id = !$('enspanel').hidden ? S.ens : S.algo, st = S.prm[id] || (S.prm[id] = ML.defaults(id)); st[k] = t.tagName === 'SELECT' ? t.value : +t.value; }
-      if ((k = t.getAttribute('data-eo'))) { S.ensOpt[k] = t.tagName === 'SELECT' ? t.value : +t.value; if (k === 'base') { /* keep */ } }
+      if ((k = t.getAttribute('data-eo'))) { S.ensOpt[k] = t.tagName === 'SELECT' ? t.value : +t.value; if (k === 'bbase') renderEns(); }
       if ((k = t.getAttribute('data-em'))) S.ensOpt.models[k] = t.checked;
       if ((k = t.getAttribute('data-all'))) S.allSel[k] = t.checked;
       if ((k = t.getAttribute('data-tn-on'))) { tuneState(S.algo).on[k] = t.checked; t.closest('tr').classList.toggle('on', t.checked); tuneCount(); }

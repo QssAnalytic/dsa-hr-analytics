@@ -676,6 +676,32 @@
       for (var b = 0; b < (spec.n || 10); b++) { var bs = []; for (var a = 0; a < m; a++) bs.push(idx[Math.floor(r() * n)]); parts.push(fit(P, spec.base, spec.params, bs, seed + b + 1)); }
       return { score: avg(parts), imp: mergeImp(parts) };
     }
+    if (t === 'boost') {
+      // AdaBoost with any base model (SPSS: "Enhance model accuracy (boosting)"): rows are re-sampled by weight,
+      // wrongly predicted rows get more weight; classification = SAMME, numbers = AdaBoost.R2
+      var nb = idx.length, w = new Float64Array(nb).fill(1 / nb), bp = [], ba = [];
+      for (var it = 0; it < (spec.n || 10); it++) {
+        var cum = new Float64Array(nb), cs = 0; for (var q2 = 0; q2 < nb; q2++) { cs += w[q2]; cum[q2] = cs; }
+        var smp = []; for (var a2 = 0; a2 < nb; a2++) { var u = r() * cs, lo = 0, hi = nb - 1; while (lo < hi) { var md = (lo + hi) >> 1; if (cum[md] < u) lo = md + 1; else hi = md; } smp.push(idx[lo]); }
+        var mdl = fit(P, spec.base, spec.params, smp, seed + it + 1), err = 0, L = new Float64Array(nb), alpha;
+        if (reg) {
+          var mx = 0; idx.forEach(function (i, q) { L[q] = Math.abs(P.y[i] - mdl.score(i)); if (L[q] > mx) mx = L[q]; });
+          for (q2 = 0; q2 < nb; q2++) { L[q2] = mx ? L[q2] / mx : 0; err += w[q2] * L[q2]; }
+          if (err >= 0.5 && bp.length) break;
+          var beta = Math.max(1e-10, err / (1 - err)); alpha = Math.log(1 / beta);
+          for (q2 = 0; q2 < nb; q2++) w[q2] *= Math.pow(beta, 1 - L[q2]);
+        } else {
+          idx.forEach(function (i, q) { var v = mdl.score(i), b = 0; for (var k = 1; k < K; k++) if (v[k] > v[b]) b = k; L[q] = b === P.y[i] ? 0 : 1; err += w[q] * L[q]; });
+          if (err >= 1 - 1 / K && bp.length) break;
+          err = Math.min(Math.max(err, 1e-10), 1 - 1 / K - 1e-10); alpha = Math.log((1 - err) / err) + Math.log(K - 1);
+          for (q2 = 0; q2 < nb; q2++) if (L[q2]) w[q2] *= Math.exp(alpha);
+        }
+        bp.push(mdl); ba.push(Math.max(alpha, 1e-6));
+        var sw = 0; for (q2 = 0; q2 < nb; q2++) sw += w[q2]; for (q2 = 0; q2 < nb; q2++) w[q2] /= sw;
+        if (err <= 1e-10) break;
+      }
+      return { score: avg(bp, ba), imp: mergeImp(bp), n: bp.length };
+    }
     if (t === 'voting') {
       var ms = spec.models.map(function (id) { return fit(P, id, null, idx, seed); });
       if (reg || spec.voting !== 'hard') return { score: avg(ms), imp: mergeImp(ms) };
