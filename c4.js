@@ -333,14 +333,13 @@
     h += sampleRow(a);
     h += '<div class="ml-two c4-set"><div><div class="dph"><p class="dpk">FEATURES</p><div class="dpa"><button type="button" class="lnk" data-cf="all">Select all</button><button type="button" class="lnk" data-cf="none">Clear</button></div></div><div class="chks c4-f">' +
       cs.map(function (c) { return '<label><input type="checkbox" data-cfe="' + esc(c.name) + '"' + (C.feats[c.name] ? ' checked' : '') + '><span>' + esc(c.name) + '</span>' + (c.id ? '<em>id</em>' : c.constant ? '<em>constant</em>' : c.numeric ? '' : '<em>cat</em>') + '</label>'; }).join('') + '</div>' +
-      '</div><div class="ml-opt"><p class="dpk">OPTIONS · ' + ALGOS.filter(function (x) { return x[0] === a; })[0][1].toUpperCase() + '</p><div class="ml-prm">';
+      '</div><div class="ml-opt">' + (a === 'kohonen' ? '<button type="button" class="btn ghostb c4-optb" data-c4="kopt" aria-expanded="' + !!C.kopt + '">Options ' + (C.kopt ? '▴' : '▾') + '</button>' : '') + '<div' + (a === 'kohonen' && !C.kopt ? ' hidden' : '') + '><p class="dpk">OPTIONS · ' + ALGOS.filter(function (x) { return x[0] === a; })[0][1].toUpperCase() + '</p><div class="ml-prm">';
     if (a === 'kmeans') h += '<label><span>Number of clusters (k)</span><input type="number" data-co="k" min="2" max="8" step="1" value="' + C.k + '"></label>';
     if (a === 'kohonen') h += '<label><span>Map width (columns)</span><input type="number" data-co="W" min="2" max="12" step="1" value="' + C.W + '"></label><label><span>Map height (rows)</span><input type="number" data-co="H" min="2" max="12" step="1" value="' + C.H + '"></label><label><span>Training passes (epochs)</span><input type="number" data-co="epochs" min="5" max="200" step="5" value="' + C.epochs + '"></label>';
     if (a === 'anomaly') h += '<label><span>Flag the rows</span><select data-co="method"><option value="top"' + (C.method === 'top' ? ' selected' : '') + '>with the highest anomaly index (top %)</option><option value="cut"' + (C.method === 'cut' ? ' selected' : '') + '>with anomaly index ≥ a cutoff</option></select></label>' + (C.method === 'top' ? '<label><span>Top % of rows</span><input type="number" data-co="top" min="0.1" max="20" step="0.1" value="' + C.top + '"></label>' : '<label><span>Anomaly index cutoff</span><input type="number" data-co="cut" min="1" max="20" step="0.1" value="' + C.cut + '"></label>');
     h += '<label><span>Seed</span><input type="number" data-co="seed" min="0" step="1" value="' + C.seed + '"></label></div>';
     if (a === 'anomaly') h += '<p class="muted ml-hint">Peer groups are found with TwoStep. A row’s group deviation index is its squared distance to its group centre; the anomaly index divides it by the group average, so 1 = typical and 5 = five times as far as a typical member.</p>';
-    if (a === 'kohonen') h += '<p class="muted ml-hint">Each cell is a neuron with a weight vector. Rows go to the most similar neuron; while learning, the winner and its neighbours move towards the row, so similar rows end up on nearby cells.</p>';
-    h += '</div></div><div class="dpfoot"><p id="x4clmsg" class="err" role="alert"></p><button id="x4clgo" type="button" class="btn" style="margin-left:auto">Run ' + ALGOS.filter(function (x) { return x[0] === a; })[0][1] + ' →</button></div>';
+    h += '</div></div></div><div class="dpfoot"><p id="x4clmsg" class="err" role="alert"></p><button id="x4clgo" type="button" class="btn" style="margin-left:auto">Run ' + ALGOS.filter(function (x) { return x[0] === a; })[0][1] + ' →</button></div>';
     box.innerHTML = h;
   }
   function names(k, pre) { var o = []; for (var g = 0; g < k; g++) o.push((pre || 'Cluster ') + (g + 1)); return o; }
@@ -674,6 +673,7 @@
       if (e.target.closest('#x4clgo')) return runCl();
       if (e.target.closest('[data-cl-elbow]')) return elbow();
       if ((b = e.target.closest('[data-pt]'))) { var bar = b.closest('.c4-pbar'), key = bar.getAttribute('data-pkey'), t = b.getAttribute('data-pt'), L = C.open[key], ix = L.indexOf(t); if (ix >= 0) L.splice(ix, 1); else { L.push(t); if (L.length > 2) L.shift(); } showPanes($('x4clout'), key); return; }
+      if ((b = e.target.closest('[data-c4="kopt"]'))) { C.kopt = !C.kopt; renderCl(); return; }
       if ((b = e.target.closest('[data-c4]'))) { var f = $('b-full'); if (f) f.click(); return; }
       if ((b = e.target.closest('[data-afmt]'))) { A.fmt = b.getAttribute('data-afmt'); A.roles = {}; renderAr(); return; }
       if (e.target.closest('#x4argo')) return runAr();
