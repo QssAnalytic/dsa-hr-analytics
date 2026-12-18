@@ -403,7 +403,9 @@
     var NP = numParts(R);
     if (NP.length) {
       var Pn = P.filter(function (x) { return x.type === 'num'; }).slice(0, 4);
-      h += '<section class="dl-p dl-pi"><p class="dl-pt">Cluster comparison · distribution of the most important numerical features (box = middle 50%, line = median, dashed = all rows)</p><div class="c4-bx">' + Pn.map(function (x) { return '<div><p class="c4-bt">' + esc(x.name) + '</p>' + boxes(x, nm) + '</div>'; }).join('') + '</div></section>';
+      var Pall = P.filter(function (x) { return x.type === 'num'; }); C.bxP = Pall; C.bxN = nm;
+      if (!C.bx || !Pall.some(function (x) { return x.name === C.bx; })) C.bx = Pall[0] ? Pall[0].name : '';
+      if (Pall.length) h += '<section class="dl-p dl-pi"><div class="c4-bxh"><p class="dl-pt">Distribution by cluster</p><label>Feature <select data-bx>' + Pall.map(function (x) { return '<option' + (x.name === C.bx ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label></div><div id="x4clbx">' + boxes(Pall.filter(function (x) { return x.name === C.bx; })[0], nm) + '</div></section>';
       if (!C.sx || !NP.some(function (p) { return p.name === C.sx; })) C.sx = Pn[0] ? Pn[0].name : NP[0].name;
       if (!C.sy || !NP.some(function (p) { return p.name === C.sy; }) || C.sy === C.sx) C.sy = (Pn[1] || NP[1] || NP[0]).name;
       h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Clusters on two features · centres numbered</p><div class="c4-axs"><label>X <select data-sx>' + NP.map(function (p) { return '<option' + (p.name === C.sx ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label><label>Y <select data-sy>' + NP.map(function (p) { return '<option' + (p.name === C.sy ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label></div><div id="x4clsc">' + clScatter(R, nm) + '</div></section>' +
@@ -656,6 +658,7 @@
       if ((k = t.getAttribute('data-cfe'))) { C.feats[k] = t.checked; return; }
       if ((k = t.getAttribute('data-co'))) { C[k] = t.tagName === 'SELECT' ? t.value : +t.value; if (k === 'method') renderCl(); return; }
       if (t.hasAttribute('data-sx') || t.hasAttribute('data-sy')) { if (t.hasAttribute('data-sx')) C.sx = t.value; else C.sy = t.value; var R = C.last; if (!R) return; if (R.algo === 'anomaly') $('x4ansc').innerHTML = anScatter(R); else $('x4clsc').innerHTML = clScatter(R, names(R.k)); return; }
+      if (t.hasAttribute('data-bx')) { C.bx = t.value; var q = (C.bxP || []).filter(function (x) { return x.name === C.bx; })[0]; if (q) $('x4clbx').innerHTML = boxes(q, C.bxN); return; }
       if (t.hasAttribute('data-kviz')) { C.viz = t.value; $('x4kmap').innerHTML = kmap(C.last); return; }
       if (t.hasAttribute('data-klab')) { C.label = t.value; $('x4kmap').innerHTML = kmap(C.last); return; }
       if ((k = t.getAttribute('data-ao'))) { A[k] = t.tagName === 'SELECT' ? t.value : +t.value; if (k === 'id' || k === 'item') { A.roles = {}; renderAr(); } return; }
