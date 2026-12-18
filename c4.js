@@ -618,12 +618,12 @@
   function renderAr() {
     var box = $('x4arwork'); if (!box || !site()) return; guessFormat();
     var cs = cols(), T = table();
-    var h = sampleRow('assoc') + '<div class="ml-two c4-set"><div><p class="dpk">DATA FORMAT</p><div class="dq-seg ml-on c4-fmt"><button type="button" data-afmt="trans" class="' + (A.fmt === 'trans' ? 'on' : '') + '"><b>Transactional</b><span>one row = basket ID + one item</span></button><button type="button" data-afmt="tab" class="' + (A.fmt === 'tab' ? 'on' : '') + '"><b>Tabular</b><span>one row = basket · one flag column per item</span></button></div>';
+    var h = sampleRow('assoc') + '<div class="ml-two c4-set"><div>';
     if (A.fmt === 'trans') {
-      h += '<div class="ml-prm" style="margin-top:12px"><label><span>Basket ID column</span><select data-ao="id">' + cs.map(function (c) { return '<option' + (c.name === A.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label><label><span>Item column</span><select data-ao="item">' + cs.map(function (c) { return '<option' + (c.name === A.item ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label></div>';
+      h += '<div class="ml-prm"><label><span>Basket ID column</span><select data-ao="id">' + cs.map(function (c) { return '<option' + (c.name === A.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label><label><span>Item column</span><select data-ao="item">' + cs.map(function (c) { return '<option' + (c.name === A.item ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label></div>';
     } else {
       var fl = cs.filter(function (c) { return c.flag && !c.id; });
-      h += '<p class="dpk" style="margin-top:14px">ITEM (FLAG) COLUMNS · 1 / T / Yes = in the basket</p>' + (fl.length ? '<div class="chks c4-f">' + fl.map(function (c) { return '<label><input type="checkbox" data-afl="' + esc(c.name) + '"' + (A.flags[c.name] ? ' checked' : '') + '><span>' + esc(c.name) + '</span></label>'; }).join('') + '</div>' : '<p class="err">No flag columns (two values like 1/0 or Yes/No) in this data.</p>');
+      h += '<p class="dpk">ITEM (FLAG) COLUMNS · 1 / T / Yes = in the basket</p>' + (fl.length ? '<div class="chks c4-f">' + fl.map(function (c) { return '<label><input type="checkbox" data-afl="' + esc(c.name) + '"' + (A.flags[c.name] ? ' checked' : '') + '><span>' + esc(c.name) + '</span></label>'; }).join('') + '</div>' : '<p class="err">No flag columns (two values like 1/0 or Yes/No) in this data.</p>');
     }
     // roles of the items: antecedent, consequent, both, none
     var Bk = null; try { Bk = baskets(); } catch (e) {}
