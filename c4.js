@@ -49,7 +49,11 @@
       catch (e) { if (msgEl) msgEl.textContent = 'Could not open the sample here.'; }
     }).catch(function (e) { if (msgEl) msgEl.textContent = e.message; });
   }
-  function sampleRow(kind) { return '<div class="c4-samp"><span>SAMPLE DATA</span>' + SAMP[kind].map(function (k) { return '<button type="button" class="c4-sb" data-sample="' + k + '"><b>' + SNAME[k] + '</b><small>' + SDESC[k] + '</small></button>'; }).join('') + '<p class="muted ml-hint c4-smsg" role="status"></p></div>'; }
+  function sampleRow(kind) { return '<div class="c4-samp"><span>SAMPLE DATA</span>' + SAMP[kind].map(function (k) { return '<button type="button" class="c4-sb" data-sample="' + k + '"><b>' + SNAME[k] + '</b><small>' + SDESC[k] + '</small></button>'; }).join('') + '<p class="muted ml-hint c4-smsg" role="status"></p>' + curData() + '</div>'; }
+  function curData() {
+    var T = site() && site().table(); if (!T || !T.rows || !T.rows.length) return '';
+    var nm = (site().dsName && site().dsName()) || T.name || 'Data';
+    return '<div class="c4-cur"><span>DATA IN USE</span><b>' + esc(nm) + '</b><small>' + T.rows.length.toLocaleString('en-US') + ' rows · ' + T.head.length + ' columns</small><button type="button" class="btn ghostb" data-c4="open">Open data ↗</button></div>'; }
 
   // ---------- data → matrix ----------
   function table() { return site().table(); }
