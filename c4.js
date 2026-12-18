@@ -394,12 +394,33 @@
   }
   function newCols(R) { return '<p class="ml-new">✓ Added to the data: ' + R.cols.map(function (c) { return '<code>' + esc(c) + '</code>'; }).join(' ') + '<span class="muted"> · open the data to see them on every row</span></p>'; }
   function numParts(R) { return R.M.parts.filter(function (pt) { return pt.type === 'num'; }); }
+  function domPanes(o, key) { // every result panel becomes a button; at most 2 open at once, opening a 3rd closes the oldest
+    var secs = Array.prototype.slice.call(o.querySelectorAll('section.dl-p')).filter(function (x) { return x.querySelector('.dl-pt'); });
+    if (secs.length < 2) return;
+    var titles = secs.map(function (x) { return x.querySelector('.dl-pt').textContent; });
+    C.open = C.open || {}; var keep = (C.open[key] || []).filter(function (t) { return titles.indexOf(t) >= 0; });
+    C.open[key] = keep.length ? keep : titles.slice(0, 2);
+    var bar = document.createElement('div'); bar.className = 'c4-pbar'; bar.setAttribute('data-pkey', key);
+    bar.innerHTML = titles.map(function (t) { return '<button type="button" data-pt="' + esc(t) + '">' + esc(t) + '</button>'; }).join('');
+    var grid = document.createElement('div'); grid.className = 'c4-pg';
+    var first = secs[0], anchor = first.parentNode.classList.contains('dl-g2') ? first.parentNode : first;
+    anchor.parentNode.insertBefore(bar, anchor); anchor.parentNode.insertBefore(grid, anchor);
+    secs.forEach(function (x) { x.classList.remove('dl-pi'); x.setAttribute('data-ps', x.querySelector('.dl-pt').textContent); grid.appendChild(x); });
+    Array.prototype.slice.call(o.querySelectorAll('.dl-g2')).forEach(function (g) { if (!g.children.length) g.remove(); });
+    showPanes(o, key);
+  }
+  function showPanes(o, key) {
+    var open = C.open[key], bar = o.querySelector('.c4-pbar'), grid = o.querySelector('.c4-pg'); if (!bar) return;
+    bar.querySelectorAll('[data-pt]').forEach(function (b) { var on = open.indexOf(b.getAttribute('data-pt')) >= 0; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    var n = 0; grid.querySelectorAll('[data-ps]').forEach(function (x) { var on = open.indexOf(x.getAttribute('data-ps')) >= 0; x.hidden = !on; if (on) n++; });
+    grid.classList.toggle('one', n < 2);
+  }
   function clusterOut(R) {
     var M = R.M, k = R.k, nm = names(k), P = importanceOf(profiles(M, R.lab, k)), q = R.sil.avg, small = Math.min.apply(null, R.sizes), big = Math.max.apply(null, R.sizes);
     var h = '<div class="dl"><div class="dl-hd"><div><p class="dl-ey">' + (R.algo === 'kmeans' ? 'K-Means' : 'TwoStep') + ' · cluster analysis<i></i></p><h3>' + k + ' clusters · ' + M.n.toLocaleString('en-US') + ' rows · ' + R.F.length + ' features</h3><p class="dl-sub">' + (R.algo === 'kmeans' ? 'k = ' + k + ' chosen by you · best of 6 k-means++ starts' : 'k = ' + k + ' chosen automatically from ' + R.pre + ' pre-clusters') + ' · ' + R.ms + ' ms</p></div>' +
       '<div class="dl-hk"><p>Cluster quality</p><b>' + f2(q) + '</b><span>silhouette · ' + (q < 0.25 ? 'Poor' : q < 0.5 ? 'Fair' : 'Good') + '</span></div><div class="dl-hk"><p>Size ratio</p><b>' + f2(big / small, 1) + '</b><span>largest ' + big + ' ÷ smallest ' + small + '</span></div></div>';
-    h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Cluster sizes</p><div class="c4-dn">' + donut(R.sizes, nm, String(M.n.toLocaleString('en-US')), 'rows') + '</div></section><section class="dl-p"><p class="dl-pt">Cluster quality · silhouette</p>' + quality(q) + '</section></div>';
-    h += '<section class="dl-p dl-pi"><p class="dl-pt">Cluster comparison · profiles</p>' + heat(P, k, nm) + '</section>';
+    h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Cluster sizes</p><div class="c4-dn">' + donut(R.sizes, nm, String(M.n.toLocaleString('en-US')), 'rows') + '</div></section><section class="dl-p"><p class="dl-pt">Cluster quality</p>' + quality(q) + '</section></div>';
+    h += '<section class="dl-p dl-pi"><p class="dl-pt">Profiles</p>' + heat(P, k, nm) + '</section>';
     var NP = numParts(R), Pn = P.filter(function (x) { return x.type === 'num'; }).slice(0, 4), Pall = P.filter(function (x) { return x.type === 'num'; }), panes = [];
     C.bxP = Pall; C.bxN = nm;
     if (Pall.length) {
@@ -414,11 +435,9 @@
     if (R.algo === 'kmeans' && NP.length) panes.push(['k', 'Elbow & silhouette', '<div id="x4elbow" class="c4-pane-w"><button type="button" class="btn ghostb" data-cl-elbow>Compare k = 2 … 8 →</button></div>']);
     if (R.algo === 'twostep') panes.push(['k', 'Auto-clustering (BIC)', autoTable(R)]);
     panes.push(['imp', 'Feature importance', P.map(function (x) { return '<div class="ml-ib"><span>' + esc(x.name) + '</span><i style="width:' + (100 * x.imp).toFixed(1) + '%;background:#000"></i><em>' + x.imp.toFixed(2) + '</em></div>'; }).join('')]);
-    if (!C.tab || !panes.some(function (p) { return p[0] === C.tab; })) C.tab = panes[0][0];
-    h += '<section class="dl-p dl-pi"><div class="c4-tabs" role="tablist">' + panes.map(function (p) { return '<button type="button" role="tab" aria-selected="' + (p[0] === C.tab) + '" class="' + (p[0] === C.tab ? 'on' : '') + '" data-cltab="' + p[0] + '">' + p[1] + '</button>'; }).join('') + '</div>' +
-      panes.map(function (p) { return '<div class="c4-pane" data-clpane="' + p[0] + '"' + (p[0] === C.tab ? '' : ' hidden') + '>' + p[2] + '</div>'; }).join('') + '</section>';
+    h += panes.map(function (p) { return '<section class="dl-p dl-pi"><p class="dl-pt">' + p[1] + '</p>' + p[2] + '</section>'; }).join('');
     h += '<div class="c4-act">' + newCols(R) + '<div class="dup-act"><button type="button" class="btn" data-c4="open">Open data with the clusters ↗</button></div></div></div>';
-    var o = $('x4clout'); o.innerHTML = h; o.hidden = false; setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
+    var o = $('x4clout'); o.innerHTML = h; o.hidden = false; domPanes(o, 'cl'); setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
   }
   function clScatter(R, nm) {
     var M = R.M, px = M.parts.filter(function (p) { return p.name === C.sx; })[0], py = M.parts.filter(function (p) { return p.name === C.sy; })[0];
@@ -487,16 +506,16 @@
     var NP = numParts(R);
     if (!C.sx || !NP.some(function (p) { return p.name === C.sx; })) C.sx = NP[0] ? NP[0].name : null;
     if (!C.sy || !NP.some(function (p) { return p.name === C.sy; }) || C.sy === C.sx) C.sy = NP[1] ? NP[1].name : C.sx;
-    h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Anomaly index · red = flagged</p>' + hist + '</section><section class="dl-p"><p class="dl-pt">Unusual rows on two features</p>' + (NP.length ? '<div class="c4-axs"><label>X <select data-sx>' + NP.map(function (p) { return '<option' + (p.name === C.sx ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label><label>Y <select data-sy>' + NP.map(function (p) { return '<option' + (p.name === C.sy ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label></div><div id="x4ansc">' + anScatter(R) + '</div>' : '<p class="muted">No numerical feature to plot.</p>') + '</section></div>';
+    h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Anomaly index</p>' + hist + '</section><section class="dl-p"><p class="dl-pt">Scatter plot</p>' + (NP.length ? '<div class="c4-axs"><label>X <select data-sx>' + NP.map(function (p) { return '<option' + (p.name === C.sx ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label><label>Y <select data-sy>' + NP.map(function (p) { return '<option' + (p.name === C.sy ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label></div><div id="x4ansc">' + anScatter(R) + '</div>' : '<p class="muted">No numerical feature to plot.</p>') + '</section></div>';
     // most unusual rows with their reasons
     var show = R.ord.slice(0, Math.min(25, Math.max(na, 10)));
     function why(i2, r) { var k2 = R.reason(i2, r), pt = M.parts[k2], c = R.contrib[i2], s = c.reduce(function (x, y) { return x + y; }, 0), g = R.lab[i2];
       if (pt.type === 'num') { var gm = 0, gc = 0; for (var z = 0; z < n; z++) if (R.lab[z] === g && !isNaN(pt.raw[z])) { gm += pt.raw[z]; gc++; } gm /= gc || 1; return '<b>' + esc(pt.name) + '</b> ' + f2(pt.raw[i2], Math.abs(pt.raw[i2]) < 10 ? 2 : 1) + ' <span class="muted">(group ' + f2(gm, Math.abs(gm) < 10 ? 2 : 1) + ') · ' + pct(s ? c[k2] / s : 0, 0) + '</span>'; }
       return '<b>' + esc(pt.name) + '</b> = ' + esc(pt.raw[i2]) + ' <span class="muted">· ' + pct(s ? c[k2] / s : 0, 0) + '</span>'; }
-    h += '<section class="dl-p dl-pi"><p class="dl-pt">The most unusual rows and why (variable deviation impact)</p><div class="citw"><table class="citbl c4-an"><thead><tr><th>#</th><th>' + (jid >= 0 ? esc(idc.name) : 'Row') + '</th><th>Anomaly index</th><th>Peer group</th><th>Reason 1</th><th>Reason 2</th><th>Flag</th></tr></thead><tbody>' +
+    h += '<section class="dl-p dl-pi"><p class="dl-pt">Most unusual rows · why</p><div class="citw"><table class="citbl c4-an"><thead><tr><th>#</th><th>' + (jid >= 0 ? esc(idc.name) : 'Row') + '</th><th>Anomaly index</th><th>Peer group</th><th>Reason 1</th><th>Reason 2</th><th>Flag</th></tr></thead><tbody>' +
       show.map(function (i2, q) { return '<tr class="' + (R.flag[i2] ? 'an' : '') + '"><td>' + (q + 1) + '</td><td><b>' + (jid >= 0 ? esc(T.rows[i2][jid]) : i2 + 1) + '</b></td><td><b>' + f2(R.idx[i2], 2) + '</b></td><td>peer-' + (R.lab[i2] + 1) + '</td><td>' + why(i2, 0) + '</td><td>' + (M.parts.length > 1 ? why(i2, 1) : '') + '</td><td>' + (R.flag[i2] ? '<span class="c4-t">T</span>' : 'F') + '</td></tr>'; }).join('') + '</tbody></table></div><p class="muted ml-hint">Reason = the feature that adds most to the row’s distance from its peer group, with its share of that distance. In brackets: the peer-group average.</p></section>';
     h += '<div class="c4-act">' + newCols(R) + '<div class="dup-act"><button type="button" class="btn" data-c4="open">Open data with the anomaly index ↗</button></div></div></div>';
-    var o = $('x4clout'); o.innerHTML = h; o.hidden = false; setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
+    var o = $('x4clout'); o.innerHTML = h; o.hidden = false; domPanes(o, 'an'); setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
   }
   function anScatter(R) {
     var M = R.M, px = M.parts.filter(function (p) { return p.name === C.sx; })[0], py = M.parts.filter(function (p) { return p.name === C.sy; })[0];
@@ -652,7 +671,7 @@
       if ((b = e.target.closest('[data-cf]'))) { var all = b.getAttribute('data-cf') === 'all'; Object.keys(C.feats).forEach(function (k) { C.feats[k] = all; }); renderCl(); return; }
       if (e.target.closest('#x4clgo')) return runCl();
       if (e.target.closest('[data-cl-elbow]')) return elbow();
-      if ((b = e.target.closest('[data-cltab]'))) { C.tab = b.getAttribute('data-cltab'); var sec = b.closest('section'); sec.querySelectorAll('[data-cltab]').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); sec.querySelectorAll('[data-clpane]').forEach(function (p) { p.hidden = p.getAttribute('data-clpane') !== C.tab; }); return; }
+      if ((b = e.target.closest('[data-pt]'))) { var bar = b.closest('.c4-pbar'), key = bar.getAttribute('data-pkey'), t = b.getAttribute('data-pt'), L = C.open[key], ix = L.indexOf(t); if (ix >= 0) L.splice(ix, 1); else { L.push(t); if (L.length > 2) L.shift(); } showPanes($('x4clout'), key); return; }
       if ((b = e.target.closest('[data-c4]'))) { var f = $('b-full'); if (f) f.click(); return; }
       if ((b = e.target.closest('[data-afmt]'))) { A.fmt = b.getAttribute('data-afmt'); A.roles = {}; renderAr(); return; }
       if (e.target.closest('#x4argo')) return runAr();
