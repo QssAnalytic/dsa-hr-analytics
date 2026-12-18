@@ -514,6 +514,8 @@
   function tfRow(no, name, code, desc, use, ctrl, hint, off) {
     return '<div class="tf-row' + (off ? ' off' : '') + '"><span class="tf-n">' + no + '</span><div><b>' + esc(name) + '</b>' + (code ? '<code>' + esc(code) + '</code>' : '') + '<small>' + esc(desc) + '</small></div><div>' + use + '</div><div>' + ctrl + '<small class="tf-hint">' + hint + '</small></div></div>';
   }
+  // search / check settings are not hyperparameters of the model: plain labelled fields, no number, no row
+  function tfRowS(no, name, code, desc, use, ctrl) { return '<div class="tf-si"><p>' + esc(name) + (code ? ' <code>' + esc(code) + '</code>' : '') + '</p>' + ctrl + '</div>'; }
   var SKN = { maxDepth: 'max_depth', minLeaf: 'min_samples_leaf', nTrees: 'n_estimators', maxFeatures: 'max_features', lr: 'learning_rate', subsample: 'subsample', colsample: 'colsample_bytree', lambda: 'lambda', gamma: 'gamma', maxLeaves: 'num_leaves', C: 'C', k: 'n_neighbors', weights: 'weights', epochs: 'max_iter', hidden: 'hidden_layer_sizes', l2: 'alpha (L2)', alphaSplit: 'alpha split', alphaMerge: 'alpha merge', alpha: 'alpha' };
   function tmode() { return S.tmode || 'hand'; }
   function tuneUI(id) {
@@ -534,11 +536,11 @@
       }).join('');
     }
     var n = a.params.length, o = 0, k = S.folds || 3, it = S.iter || 10;
-    h += '<p class="tf-sub">' + (m === 'hand' ? 'Check settings (cross-validation)' : 'Search settings') + '</p>';
-    if (m === 'rand') { o = 1; h += tfRow(n + 1, 'Randomized tries', 'n_iter', 'how many random combinations are tried', '', tfFilter('iter', [5, 10, 20, 30, 50, 100].concat(S.iterX || []).filter(function (x, j, A) { return A.indexOf(x) === j; }).sort(function (x, y) { return x - y; }), [it], 10, true, true), '<span class="tf-def">Default <b>10</b></span> · one value · or type your own (2 to 100)'); }
-    h += tfRow(n + 1 + o, 'Score', 'scoring', m === 'hand' ? 'the metric reported for your model on every fold' : 'the metric used to choose the best combination', '', tfFilter('metric', L.map(function (x) { return x[1]; }), [L.filter(function (x) { return x[0] === S.tmetric; })[0][1]], L[0][1], true, false), '<span class="tf-def">Default <b>' + L[0][1] + '</b></span> · ' + L.map(function (x) { return x[1] + (x[2] ? ' ↑' : ' ↓'); }).join(' · ') + ' (↑ higher is better, ↓ lower is better)');
-    h += tfRow(n + 2 + o, 'Folds', 'cv (k)', m === 'hand' ? 'Training rows are split into k parts; your model is checked k times (mean ± spread)' : 'Training rows are split into k parts; each try is checked k times', '', tfFilter('folds', [3, 5, 10].concat(S.foldsX || []).filter(function (x, j, A) { return A.indexOf(x) === j; }).sort(function (x, y) { return x - y; }), [k], 3, true, true), '<span class="tf-def">Default <b>3</b></span> · one value · or type your own (2 to 10)');
-    h += '<p class="tf-sum" id="' + I('tncount') + '">' + tuneSum(id) + '</p></div>';
+    h += '<p class="tf-sub">' + (m === 'hand' ? 'Check settings · not model hyperparameters' : 'Search settings · not model hyperparameters') + '</p><div class="tf-set">';
+    if (m === 'rand') { o = 1; h += tfRowS(n + 1, 'Randomized tries', 'n_iter', 'how many random combinations are tried', '', tfFilter('iter', [5, 10, 20, 30, 50, 100].concat(S.iterX || []).filter(function (x, j, A) { return A.indexOf(x) === j; }).sort(function (x, y) { return x - y; }), [it], 10, true, true), '<span class="tf-def">Default <b>10</b></span> · one value · or type your own (2 to 100)'); }
+    h += tfRowS(n + 1 + o, 'Score', 'scoring', m === 'hand' ? 'the metric reported for your model on every fold' : 'the metric used to choose the best combination', '', tfFilter('metric', L.map(function (x) { return x[1]; }), [L.filter(function (x) { return x[0] === S.tmetric; })[0][1]], L[0][1], true, false), '<span class="tf-def">Default <b>' + L[0][1] + '</b></span> · ' + L.map(function (x) { return x[1] + (x[2] ? ' ↑' : ' ↓'); }).join(' · ') + ' (↑ higher is better, ↓ lower is better)');
+    h += tfRowS(n + 2 + o, 'Folds', 'cv (k)', m === 'hand' ? 'Training rows are split into k parts; your model is checked k times (mean ± spread)' : 'Training rows are split into k parts; each try is checked k times', '', tfFilter('folds', [3, 5, 10].concat(S.foldsX || []).filter(function (x, j, A) { return A.indexOf(x) === j; }).sort(function (x, y) { return x - y; }), [k], 3, true, true), '<span class="tf-def">Default <b>3</b></span> · one value · or type your own (2 to 10)');
+    h += '</div><p class="tf-sum" id="' + I('tncount') + '">' + tuneSum(id) + '</p></div>';
     return h;
   }
   function tuneSum(id) {
