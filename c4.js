@@ -400,18 +400,23 @@
       '<div class="dl-hk"><p>Cluster quality</p><b>' + f2(q) + '</b><span>silhouette · ' + (q < 0.25 ? 'Poor' : q < 0.5 ? 'Fair' : 'Good') + '</span></div><div class="dl-hk"><p>Size ratio</p><b>' + f2(big / small, 1) + '</b><span>largest ' + big + ' ÷ smallest ' + small + '</span></div></div>';
     h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Cluster sizes</p><div class="c4-dn">' + donut(R.sizes, nm, String(M.n.toLocaleString('en-US')), 'rows') + '</div></section><section class="dl-p"><p class="dl-pt">Cluster quality · silhouette</p>' + quality(q) + '</section></div>';
     h += '<section class="dl-p dl-pi"><p class="dl-pt">Cluster comparison · profiles</p>' + heat(P, k, nm) + '</section>';
-    var NP = numParts(R);
+    var NP = numParts(R), Pn = P.filter(function (x) { return x.type === 'num'; }).slice(0, 4), Pall = P.filter(function (x) { return x.type === 'num'; }), panes = [];
+    C.bxP = Pall; C.bxN = nm;
+    if (Pall.length) {
+      if (!C.bx || !Pall.some(function (x) { return x.name === C.bx; })) C.bx = Pall[0].name;
+      panes.push(['box', 'Box plot', '<div class="c4-bxh"><label>Feature <select data-bx>' + Pall.map(function (x) { return '<option' + (x.name === C.bx ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label></div><div id="x4clbx">' + boxes(Pall.filter(function (x) { return x.name === C.bx; })[0], nm) + '</div>']);
+    }
     if (NP.length) {
-      var Pn = P.filter(function (x) { return x.type === 'num'; }).slice(0, 4);
-      var Pall = P.filter(function (x) { return x.type === 'num'; }); C.bxP = Pall; C.bxN = nm;
-      if (!C.bx || !Pall.some(function (x) { return x.name === C.bx; })) C.bx = Pall[0] ? Pall[0].name : '';
-      if (Pall.length) h += '<section class="dl-p dl-pi"><div class="c4-bxh"><p class="dl-pt">Distribution by cluster</p><label>Feature <select data-bx>' + Pall.map(function (x) { return '<option' + (x.name === C.bx ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label></div><div id="x4clbx">' + boxes(Pall.filter(function (x) { return x.name === C.bx; })[0], nm) + '</div></section>';
       if (!C.sx || !NP.some(function (p) { return p.name === C.sx; })) C.sx = Pn[0] ? Pn[0].name : NP[0].name;
       if (!C.sy || !NP.some(function (p) { return p.name === C.sy; }) || C.sy === C.sx) C.sy = (Pn[1] || NP[1] || NP[0]).name;
-      h += '<div class="dl-g2"><section class="dl-p"><p class="dl-pt">Clusters on two features · centres numbered</p><div class="c4-axs"><label>X <select data-sx>' + NP.map(function (p) { return '<option' + (p.name === C.sx ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label><label>Y <select data-sy>' + NP.map(function (p) { return '<option' + (p.name === C.sy ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label></div><div id="x4clsc">' + clScatter(R, nm) + '</div></section>' +
-        '<section class="dl-p"><p class="dl-pt">' + (R.algo === 'kmeans' ? 'Choosing k · elbow and silhouette' : 'Auto-clustering · BIC and ratio of distance changes') + '</p>' + (R.algo === 'kmeans' ? '<div id="x4elbow"><button type="button" class="btn ghostb" data-cl-elbow>Compare k = 2 … 8 →</button><p class="muted ml-hint">Runs K-Means for every k: the within-cluster sum of squares (WCSS) always falls as k grows; look for the “elbow” where it stops falling fast, and for a high silhouette.</p></div>' : autoTable(R)) + '</section></div>';
-    } else h += '<section class="dl-p dl-pi"><p class="dl-pt">Auto-clustering</p>' + (R.algo === 'twostep' ? autoTable(R) : '<p class="muted">Only categorical features: no scatter plot.</p>') + '</section>';
-    h += '<section class="dl-p dl-pi"><p class="dl-pt">Feature importance for the clustering</p>' + P.map(function (x) { return '<div class="ml-ib"><span>' + esc(x.name) + '</span><i style="width:' + (100 * x.imp).toFixed(1) + '%;background:#000"></i><em>' + x.imp.toFixed(2) + '</em></div>'; }).join('') + '</section>';
+      panes.push(['sc', 'Scatter plot', '<div class="c4-axs"><label>X <select data-sx>' + NP.map(function (p) { return '<option' + (p.name === C.sx ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label><label>Y <select data-sy>' + NP.map(function (p) { return '<option' + (p.name === C.sy ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label></div><div id="x4clsc" class="c4-pane-w">' + clScatter(R, nm) + '</div>']);
+    }
+    if (R.algo === 'kmeans' && NP.length) panes.push(['k', 'Elbow & silhouette', '<div id="x4elbow" class="c4-pane-w"><button type="button" class="btn ghostb" data-cl-elbow>Compare k = 2 … 8 →</button></div>']);
+    if (R.algo === 'twostep') panes.push(['k', 'Auto-clustering (BIC)', autoTable(R)]);
+    panes.push(['imp', 'Feature importance', P.map(function (x) { return '<div class="ml-ib"><span>' + esc(x.name) + '</span><i style="width:' + (100 * x.imp).toFixed(1) + '%;background:#000"></i><em>' + x.imp.toFixed(2) + '</em></div>'; }).join('')]);
+    if (!C.tab || !panes.some(function (p) { return p[0] === C.tab; })) C.tab = panes[0][0];
+    h += '<section class="dl-p dl-pi"><div class="c4-tabs" role="tablist">' + panes.map(function (p) { return '<button type="button" role="tab" aria-selected="' + (p[0] === C.tab) + '" class="' + (p[0] === C.tab ? 'on' : '') + '" data-cltab="' + p[0] + '">' + p[1] + '</button>'; }).join('') + '</div>' +
+      panes.map(function (p) { return '<div class="c4-pane" data-clpane="' + p[0] + '"' + (p[0] === C.tab ? '' : ' hidden') + '>' + p[2] + '</div>'; }).join('') + '</section>';
     h += '<div class="c4-act">' + newCols(R) + '<div class="dup-act"><button type="button" class="btn" data-c4="open">Open data with the clusters ↗</button></div></div></div>';
     var o = $('x4clout'); o.innerHTML = h; o.hidden = false; setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
   }
@@ -647,6 +652,7 @@
       if ((b = e.target.closest('[data-cf]'))) { var all = b.getAttribute('data-cf') === 'all'; Object.keys(C.feats).forEach(function (k) { C.feats[k] = all; }); renderCl(); return; }
       if (e.target.closest('#x4clgo')) return runCl();
       if (e.target.closest('[data-cl-elbow]')) return elbow();
+      if ((b = e.target.closest('[data-cltab]'))) { C.tab = b.getAttribute('data-cltab'); var sec = b.closest('section'); sec.querySelectorAll('[data-cltab]').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); sec.querySelectorAll('[data-clpane]').forEach(function (p) { p.hidden = p.getAttribute('data-clpane') !== C.tab; }); return; }
       if ((b = e.target.closest('[data-c4]'))) { var f = $('b-full'); if (f) f.click(); return; }
       if ((b = e.target.closest('[data-afmt]'))) { A.fmt = b.getAttribute('data-afmt'); A.roles = {}; renderAr(); return; }
       if (e.target.closest('#x4argo')) return runAr();
