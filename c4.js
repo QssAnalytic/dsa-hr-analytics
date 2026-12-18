@@ -326,7 +326,7 @@
   function renderCl() {
     var box = $('x4clwork'); if (!box || !site()) return; resetFeats();
     var cs = cols().filter(usable), a = C.algo;
-    var h = '<p class="dpk">CLUSTER ANALYSIS · ALGORITHM</p><div class="pr-methods ml-algos c4-algos">' + ALGOS.map(function (x) { return '<button type="button" data-cl="' + x[0] + '" class="' + (a === x[0] ? 'on' : '') + '"><b>' + x[1] + '</b><span>' + x[2] + '</span></button>'; }).join('') + '</div>';
+    var h = '<p class="dpk">CLUSTER ANALYSIS · ALGORITHM</p><div class="c4-seg" role="tablist">' + ALGOS.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (a === x[0]) + '" data-cl="' + x[0] + '" class="' + (a === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
     h += sampleRow(a);
     h += '<div class="ml-two c4-set"><div><div class="dph"><p class="dpk">FEATURES TO BUILD THE ' + (a === 'anomaly' ? 'PEER GROUPS' : a === 'kohonen' ? 'MAP' : 'CLUSTERS') + ' WITH</p><div class="dpa"><button type="button" class="lnk" data-cf="all">Select all</button><button type="button" class="lnk" data-cf="none">Clear</button></div></div><div class="chks c4-f">' +
       cs.map(function (c) { return '<label><input type="checkbox" data-cfe="' + esc(c.name) + '"' + (C.feats[c.name] ? ' checked' : '') + '><span>' + esc(c.name) + '</span>' + (c.numeric ? '' : '<em>cat</em>') + '</label>'; }).join('') + '</div>' +
