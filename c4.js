@@ -319,20 +319,20 @@
   ];
   function feats() { return Object.keys(C.feats).filter(function (k) { return C.feats[k]; }); }
   function resetFeats() {
-    var T = table(), cs = cols().filter(usable), key = T.name + '|' + T.head.join('|') + '|' + C.algo;
+    var T = table(), cs = cols(), key = T.name + '|' + T.head.join('|') + '|' + C.algo;
     if (C.featsFor === key) return;
     var old = C.feats; C.feats = {};
-    cs.forEach(function (c) { C.feats[c.name] = c.name in old ? old[c.name] : (c.numeric || C.algo === 'kohonen' || (C.algo === 'anomaly' && c.k <= 12)); });
+    cs.forEach(function (c) { C.feats[c.name] = c.name in old ? old[c.name] : usable(c) && (c.numeric || C.algo === 'kohonen' || (C.algo === 'anomaly' && c.k <= 12)); });
     if (C.algo === 'kohonen') { var lab = cs.filter(function (c) { return /class|type|species|label/i.test(c.name); })[0]; if (lab) C.feats[lab.name] = false; }
     C.featsFor = key;
   }
   function renderCl() {
     var box = $('x4clwork'); if (!box || !site()) return; resetFeats();
-    var cs = cols().filter(usable), a = C.algo;
+    var cs = cols(), a = C.algo;
     var h = '<p class="dpk">CLUSTER ANALYSIS · ALGORITHM</p><div class="c4-seg" role="tablist">' + ALGOS.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (a === x[0]) + '" data-cl="' + x[0] + '" class="' + (a === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
     h += sampleRow(a);
     h += '<div class="ml-two c4-set"><div><div class="dph"><p class="dpk">FEATURES</p><div class="dpa"><button type="button" class="lnk" data-cf="all">Select all</button><button type="button" class="lnk" data-cf="none">Clear</button></div></div><div class="chks c4-f">' +
-      cs.map(function (c) { return '<label><input type="checkbox" data-cfe="' + esc(c.name) + '"' + (C.feats[c.name] ? ' checked' : '') + '><span>' + esc(c.name) + '</span>' + (c.numeric ? '' : '<em>cat</em>') + '</label>'; }).join('') + '</div>' +
+      cs.map(function (c) { return '<label><input type="checkbox" data-cfe="' + esc(c.name) + '"' + (C.feats[c.name] ? ' checked' : '') + '><span>' + esc(c.name) + '</span>' + (c.id ? '<em>id</em>' : c.constant ? '<em>constant</em>' : c.numeric ? '' : '<em>cat</em>') + '</label>'; }).join('') + '</div>' +
       '</div><div class="ml-opt"><p class="dpk">OPTIONS · ' + ALGOS.filter(function (x) { return x[0] === a; })[0][1].toUpperCase() + '</p><div class="ml-prm">';
     if (a === 'kmeans') h += '<label><span>Number of clusters (k)</span><input type="number" data-co="k" min="2" max="8" step="1" value="' + C.k + '"></label>';
     if (a === 'kohonen') h += '<label><span>Map width (columns)</span><input type="number" data-co="W" min="2" max="12" step="1" value="' + C.W + '"></label><label><span>Map height (rows)</span><input type="number" data-co="H" min="2" max="12" step="1" value="' + C.H + '"></label><label><span>Training passes (epochs)</span><input type="number" data-co="epochs" min="5" max="200" step="5" value="' + C.epochs + '"></label>';
@@ -670,7 +670,7 @@
       var b;
       if ((b = e.target.closest('[data-sample]'))) { useSample(b.getAttribute('data-sample'), b.closest('.c4-samp').querySelector('.c4-smsg')); return; }
       if ((b = e.target.closest('[data-cl]'))) { C.algo = b.getAttribute('data-cl'); C.featsFor = ''; renderCl(); $('x4clout').hidden = true; return; }
-      if ((b = e.target.closest('[data-cf]'))) { var all = b.getAttribute('data-cf') === 'all'; Object.keys(C.feats).forEach(function (k) { C.feats[k] = all; }); renderCl(); return; }
+      if ((b = e.target.closest('[data-cf]'))) { var all = b.getAttribute('data-cf') === 'all'; var ok = {}; cols().forEach(function (c) { ok[c.name] = usable(c); }); Object.keys(C.feats).forEach(function (k) { C.feats[k] = all && !!ok[k]; }); renderCl(); return; }
       if (e.target.closest('#x4clgo')) return runCl();
       if (e.target.closest('[data-cl-elbow]')) return elbow();
       if ((b = e.target.closest('[data-pt]'))) { var bar = b.closest('.c4-pbar'), key = bar.getAttribute('data-pkey'), t = b.getAttribute('data-pt'), L = C.open[key], ix = L.indexOf(t); if (ix >= 0) L.splice(ix, 1); else { L.push(t); if (L.length > 2) L.shift(); } showPanes($('x4clout'), key); return; }
