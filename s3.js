@@ -735,6 +735,7 @@
   var NOSETUP = { evbtn: 1, clbtn: 1, arbtn: 1, dpbtn: 1 };
   // Build a model shows four steps: 1 Prepare data · 2 Target, features, partition · 3 Compare all models · 4 Choose an algorithm
   var MBX = ['mbh1', 'appanel', 'mbh2', 'mbh3', 'allpanel', 'mbh4'];
+  if (cfg.s4) MBX = ['mbh2', 'mbh4']; // Session 4 starts at tuning: no Prepare data, no Compare all models
   function openTool(id) {
     Object.keys(TOOLS).forEach(function (k) { var on = k === id && $(TOOLS[k][0]).hidden; $(k).setAttribute('aria-expanded', on ? 'true' : 'false'); $(TOOLS[k][0]).hidden = !on; if (!on) $(TOOLS[k][1]).hidden = true; });
     var any = !$(TOOLS[id][0]).hidden; $('s3setup').hidden = !any || !!NOSETUP[id];
@@ -745,7 +746,7 @@
     if (id !== 'evbtn') renderSetup();
     refreshTools();
     if (id === 'mbbtn' && ALL && ALL.target === S.target) renderRank();
-    setTimeout(function () { ($(id === 'evbtn' ? 'evpanel' : id === 'mbbtn' ? 'mbh1' : 's3setup')).scrollIntoView({ behavior: 'smooth', block: id === 'mbbtn' ? 'start' : 'nearest' }); }, 30);
+    setTimeout(function () { ($(id === 'evbtn' ? 'evpanel' : id === 'mbbtn' ? (cfg.s4 ? 'mbh2' : 'mbh1') : 's3setup')).scrollIntoView({ behavior: 'smooth', block: id === 'mbbtn' ? 'start' : 'nearest' }); }, 30);
   }
   function refreshTools() {
     if (!$('mbpanel').hidden) renderBuild();
