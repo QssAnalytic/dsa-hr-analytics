@@ -751,6 +751,39 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 .dg-leg i{display:block;width:120px;height:12px;background:linear-gradient(90deg,rgb(42,120,214),#F2F2F7)}.dg-leg i.p{background:linear-gradient(90deg,#F2F2F7,rgb(227,73,72))}
 @media screen and (max-width:900px){.dgp{grid-template-columns:1fr}.dg-row{grid-template-columns:1fr}}
 @media screen and (max-width:900px){.cip{grid-template-columns:1fr}.cicards{grid-template-columns:1fr}}
+/* Session 4 · tuning panel: method buttons, numbered options as filters */
+#sess4 .tf-mbar{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--deep);margin:4px 0 20px}
+#sess4 .tf-mbar button{border:0;border-right:1px solid var(--deep);background:#fff;font:inherit;text-align:left;padding:11px 14px;cursor:pointer;color:var(--ink)}
+#sess4 .tf-mbar button:last-child{border-right:0}#sess4 .tf-mbar b{display:block;font-size:15px}#sess4 .tf-mbar span{font-size:12.5px;color:var(--g)}
+#sess4 .tf-mbar button.on{background:var(--deep);color:#fff}#sess4 .tf-mbar button.on span{color:#C4C4CD}
+#sess4 .tf-head,#sess4 .tf-row{display:grid;grid-template-columns:40px minmax(0,1fr) 150px 340px;gap:14px}
+#sess4 .tf-head{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--g);padding:0 0 8px;border-bottom:2px solid var(--ink)}
+#sess4 .tf-row{align-items:start;padding:12px 0;border-bottom:1px solid #E6E6EC}
+#sess4 .tf-n{width:30px;height:30px;border-radius:50%;background:var(--deep);color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+#sess4 .tf-row.off .tf-n{background:#C4C4CD}
+#sess4 .tf-row b{font-size:14.5px}#sess4 .tf-row code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:var(--g);margin-left:6px}
+#sess4 .tf-row small{display:block;color:var(--g);font-size:12.5px;margin-top:2px}#sess4 .tf-hint{margin-top:5px!important}
+#sess4 .tf-mode{display:inline-flex;border:1px solid #C4C4CD}#sess4 .tf-mode button{border:0;background:#fff;font:inherit;font-size:13px;padding:6px 10px;cursor:pointer;color:var(--g)}#sess4 .tf-mode button.on{background:var(--deep);color:#fff}
+#sess4 .tf{position:relative}
+#sess4 .tf-btn{width:100%;min-height:40px;border:1.5px solid #C9C9D3;background:#fff;font:inherit;text-align:left;padding:5px 34px 5px 7px;cursor:pointer;display:flex;flex-wrap:wrap;gap:5px;align-items:center;position:relative;color:var(--ink)}
+#sess4 .tf-btn:after{content:"";position:absolute;right:13px;top:50%;margin-top:-6px;width:7px;height:7px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
+#sess4 .tf.open .tf-btn{border-color:var(--deep);outline:2px solid var(--deep)}
+#sess4 .tf-chip{background:#F6F6FA;border:1px solid #E4E4EC;padding:1px 7px;font-size:13px;font-weight:600;display:inline-flex;gap:6px;align-items:center}
+#sess4 .tf-chip.def{border-color:var(--deep)}#sess4 .tf-chip i{font-style:normal;color:var(--g);cursor:pointer}
+#sess4 .tf-ph{color:var(--g);font-size:13.5px;padding:2px 4px}
+#sess4 .tf-drop{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1.5px solid var(--deep);box-shadow:0 10px 28px rgba(26,26,36,.16);z-index:30}
+#sess4 .tf.open .tf-drop{display:block}
+#sess4 .tf-top{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-bottom:1px solid #E4E4EC;font-size:12.5px}#sess4 .tf-top a{cursor:pointer;text-decoration:underline;color:var(--ink)}
+#sess4 .tf-opts{max-height:280px;overflow:auto;padding:5px 3px;display:grid;grid-template-columns:repeat(4,1fr)}
+#sess4 .tf-opt{display:flex;align-items:center;gap:7px;padding:5px 7px;font-size:13.5px;cursor:pointer}#sess4 .tf-opt:hover{background:#F6F6FA}
+#sess4 .tf-opt input{width:15px;height:15px;margin:0;accent-color:var(--deep)}
+#sess4 .tf-add{display:flex;gap:6px;padding:8px 10px;border-top:1px solid #E4E4EC}#sess4 .tf-add input{flex:1;border:1.5px solid #C9C9D3;font:inherit;font-size:13.5px;padding:5px 8px}
+#sess4 .tf-add button{border:0;background:var(--deep);color:#fff;font:inherit;font-size:13px;font-weight:700;padding:5px 12px;cursor:pointer}
+#sess4 .tf-err{color:#B0241B;font-size:12px;margin:0;padding:0 10px 8px}#sess4 .tf-err:empty{display:none}
+#sess4 .tf-sub{margin:22px 0 0;padding:8px 0;border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--g)}
+#sess4 .tf-sum{margin:14px 0 0;background:#F6F6FA;padding:12px 14px;font-size:14px}
+#sess4 .tf-cv{margin:10px 0;padding:10px 12px;background:#F4F9EC;border-left:4px solid #26890D;font-size:14px}
+@media (max-width:900px){#sess4 .tf-head{display:none}#sess4 .tf-row{grid-template-columns:34px 1fr}#sess4 .tf-row>div:nth-child(3),#sess4 .tf-row>div:nth-child(4){grid-column:2}#sess4 .tf-mbar{grid-template-columns:1fr}#sess4 .tf-mbar button{border-right:0;border-bottom:1px solid var(--deep)}}
 /* Session 4 · tuning */
 #sess4 .wsrow{grid-template-columns:300px 1fr}#sess4 .wsbtns{grid-column:1/-1;flex-wrap:wrap;gap:28px;align-items:flex-end}
 .s4btns .wsgb{flex-wrap:wrap}.dpn{font-style:normal;background:#86BC25;color:#000;border-radius:10px;padding:0 7px;margin-left:6px;font-size:12px;font-weight:800}
@@ -1050,7 +1083,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   var m=/^#session-([1-6])$/.exec(location.hash);if(m&&m[1]!=="1")show(+m[1]);
 })();
 </script>
-<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796923400'></script><script src='steps.js?v=1797400000'></script><script src='ml.js?v=1797400000'></script><script src='tree.js?v=1797026000'></script><script src='s3.js?v=1797616500'></script><script src='c4.js?v=1797400000'></script><script src='dep4.js?v=1797400000'></script><script src='autoprep.js?v=1797400000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796913500'></script><script src='lab.js?v=1796376000'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796428700'></script><script src='dup.js?v=1796373000'></script><script src='prep.js?v=1796429600'></script><script src='quality.js?v=1796429600'></script><script src='s2code.js?v=1796428300'></script><script>
+<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796923400'></script><script src='steps.js?v=1797400000'></script><script src='ml.js?v=1797400000'></script><script src='tree.js?v=1797026000'></script><script src='s3.js?v=1797617600'></script><script src='c4.js?v=1797400000'></script><script src='dep4.js?v=1797400000'></script><script src='autoprep.js?v=1797400000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796913500'></script><script src='lab.js?v=1796376000'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796428700'></script><script src='dup.js?v=1796373000'></script><script src='prep.js?v=1796429600'></script><script src='quality.js?v=1796429600'></script><script src='s2code.js?v=1796428300'></script><script>
 /* Session 2 tools: one at a time. Opening a tool closes the other tools and their results, so the new one is not added below. */
 (function () {
   var box = document.querySelector('#sess2 .wsbtns'); if (!box) return;

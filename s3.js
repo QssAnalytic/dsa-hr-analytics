@@ -104,11 +104,10 @@
     var task = taskOf(), A = ML.algosFor(task);
     if (!S.algo || !A.some(function (a) { return a.id === S.algo; })) S.algo = task === 'reg' ? 'linreg' : 'logit';
     var h = '<div class="ml-two">' + algoList('cls', task) + algoList('reg', task) + '</div>';
-    h += '<div class="ml-opt"><p class="dpk">OPTIONS · ' + esc(ML.algo(S.algo).name.toUpperCase()) + '</p>' + paramForm(S.algo, S.prm, 'p') + '</div>';
+    if (!cfg.s4) h += '<div class="ml-opt"><p class="dpk">OPTIONS · ' + esc(ML.algo(S.algo).name.toUpperCase()) + '</p>' + paramForm(S.algo, S.prm, 'p') + '</div>';
     if (cfg.s4) {
-      h += tuneUI(S.algo);
-      var can = ML.algo(S.algo).params.length > 0;
-      h += '<div class="dpfoot"><p id="' + I('mbmsg') + '" class="err" role="alert"></p><div class="tn-bar" id="' + I('tnbar') + '" hidden><i></i></div><span style="margin-left:auto"></span>' + (can ? '<button id="' + I('tngrid') + '" type="button" class="btn ghostb">Grid Search →</button><button id="' + I('tnrand') + '" type="button" class="btn ghostb">Randomized Search →</button>' : '') + '<button id="' + I('mbgo') + '" type="button" class="btn">Predict with these options →</button></div>';
+      h += '<div id="' + I('tnwrap') + '">' + tuneUI(S.algo) + '</div>';
+      h += '<div class="dpfoot"><p id="' + I('mbmsg') + '" class="err" role="alert"></p><div class="tn-bar" id="' + I('tnbar') + '" hidden><i></i></div><span style="margin-left:auto"></span><button id="' + I('mbgo') + '" type="button" class="btn">' + runLabel() + '</button></div>';
     } else h += '<div class="dpfoot"><p id="' + I('mbmsg') + '\" class="err" role="alert"></p><button id="' + I('mbgo') + '\" type="button" class="btn" style="margin-left:auto">Predict →</button></div>';
     $('mbwork').innerHTML = h;
   }
@@ -171,6 +170,7 @@
         return '<tr><td>' + (i + 1) + '</td><td>2_Testing</td><td>' + esc(p.classes[p.y[i]]) + '</td><td><b>' + esc(p.classes[B.pr.pred[i]]) + '</b></td><td>' + f2(p.task === 'bin' ? pv[p.pos] : Math.max.apply(null, pv), 3) + '</td><td class="' + (ok ? 'ml-ok' : 'ml-bad') + '">' + (ok ? '✓ correct' : '✗ wrong') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
     h += '<div class="dup-act"><button type="button" class="btn" data-ml="open">Open data with predictions ↗</button><button type="button" class="btn ghostb" data-ml="eval" data-k="' + BUILT.indexOf(B) + '">Evaluate this model →</button>' + (window.TreeView && TreeView.has(B) ? '<button type="button" class="btn ghostb" data-ml="tree" data-k="' + BUILT.indexOf(B) + '">🌳 Tree</button>' : '') + '</div>';
+    if (cfg.s4 && B.cv) h = h.replace('<div class="dup-act">', '<p class="tf-cv">Cross-validation on Training (' + B.cv.k + ' folds): <b>' + B.cv.label + ' ' + fmtP(B.cv.mean) + ' ± ' + fmtP(B.cv.sd) + '</b> · folds: ' + B.cv.scores.map(fmtP).join(', ') + '</p><div class="dup-act">');
     if (cfg.s4) h = h.replace('<div class="dup-act">', '<div class="dup-act"><button type="button" class="btn ghostb" data-ml="deploy" data-k="' + BUILT.indexOf(B) + '">' + (DEP.indexOf(B) >= 0 ? '✓ In deployment' : '＋ Add to deployment') + '</button>') + (B.tunedFrom ? '<div class="dl dl-in">' + impact(B) + '</div>' : '');
     h += importance(B.m.imp);
     var o = $(outId); o.innerHTML = h; o.hidden = false; setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
@@ -186,10 +186,11 @@
         if (cfg.s4 && Object.keys(prm).some(function (k) { return String(prm[k]) !== String(def[k]); })) {
           var B0 = run({ kind: 'single', id: a.id, prm: def, name: a.name + ' · default', short: a.short + 'def' }); B.tunedFrom = B0; B.name = a.name + ' · tuned by hand'; B.short = a.short + 'hand'; BUILT.push(B0);
         }
+        if (cfg.s4) B.cv = cvCheck(B);
         BUILT.push(B); addColumns(B); result(B, 'mbout');
       }
       catch (e) { msg.textContent = 'Could not build the model: ' + e.message; }
-      busy = false; var g = $('mbgo'); if (g) { g.textContent = 'Predict →'; g.disabled = false; }
+      busy = false; var g = $('mbgo'); if (g) { g.textContent = cfg.s4 ? runLabel() : 'Predict →'; g.disabled = false; }
     });
   }
 
@@ -437,7 +438,7 @@
   var TMET = { reg: [['RMSE', 'RMSE', false], ['MAE', 'MAE', false], ['R2', 'R²', true]], cls: [['AUC', 'AUC', true], ['Accuracy', 'Accuracy', true], ['F1', 'F1 score', true], ['Recall', 'Recall', true]] };
   function tuneState(id) {
     S.tune = S.tune || {}; var t = S.tune[id];
-    if (!t) { t = S.tune[id] = { on: {}, vals: {} }; var sp = SPACE[id] || {}; (ML.algo(id).params || []).forEach(function (q) { t.vals[q.k] = sp[q.k] || String(q.def); t.on[q.k] = (TUNE_ON[id] || []).indexOf(q.k) >= 0; }); }
+    if (!t) { t = S.tune[id] = { on: {}, vals: {} }; var sp = SPACE[id] || {}; (ML.algo(id).params || []).forEach(function (q) { t.vals[q.k] = parseVals(q, sp[q.k] || String(q.def)); t.on[q.k] = (TUNE_ON[id] || []).indexOf(q.k) >= 0; }); }
     return t;
   }
   function tmet() { var L = TMET[taskOf() === 'reg' ? 'reg' : 'cls']; if (!S.tmetric || !L.some(function (m) { return m[0] === S.tmetric; })) S.tmetric = L[0][0]; return L; }
@@ -446,7 +447,7 @@
     parts.forEach(function (v) { if (q.opts) { if (q.opts.indexOf(v) >= 0 && out.indexOf(v) < 0) out.push(v); } else { var x = +v; if (isFinite(x)) { x = Math.min(q.max, Math.max(q.min, x)); if (out.indexOf(x) < 0) out.push(x); } } });
     return out;
   }
-  function space(id) { var t = tuneState(id); return ML.algo(id).params.filter(function (q) { return t.on[q.k]; }).map(function (q) { return { k: q.k, q: q, vals: parseVals(q, t.vals[q.k]) }; }).filter(function (s) { return s.vals.length; }); }
+  function space(id) { var t = tuneState(id); return ML.algo(id).params.filter(function (q) { return t.on[q.k]; }).map(function (q) { return { k: q.k, q: q, vals: Array.isArray(t.vals[q.k]) ? t.vals[q.k].slice() : parseVals(q, t.vals[q.k]) }; }).filter(function (s) { return s.vals.length; }); }
   function gridOf(sp) { var out = [{}]; sp.forEach(function (s) { var n = []; out.forEach(function (o) { s.vals.forEach(function (v) { var c = Object.assign({}, o); c[s.k] = v; n.push(c); }); }); out = n; }); return out; }
   function randOf(sp, n, seed) {
     var r = ML.rng(seed + 101), out = [], seen = {}, tries = 0;
@@ -471,29 +472,139 @@
     return M[metric];
   }
   function fmtP(v) { return typeof v === 'number' ? (Math.abs(v) >= 100 || v === Math.round(v) ? String(Math.round(v * 1000) / 1000) : String(+v.toPrecision(3))) : String(v); }
+  // ---------- Session 4: tuning panel (method buttons · numbered options as filters) ----------
+  var OPTV = {
+    maxDepth: 'int', minLeaf: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200],
+    nTrees: [5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000],
+    lr: [0.0001, 0.0003, 0.0005, 0.001, 0.002, 0.003, 0.005, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1, 1.5, 2],
+    subsample: [0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1], colsample: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+    lambda: [0, 0.1, 0.5, 1, 2, 3, 5, 10, 20, 50, 100], gamma: [0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 1],
+    maxLeaves: [2, 4, 8, 15, 16, 31, 32, 63, 64, 127, 255], C: [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 2, 5, 10, 50, 100, 500, 1000],
+    k: 'k', epochs: [5, 10, 20, 30, 40, 50, 60, 80, 100, 120, 150, 200, 300, 500], hidden: [2, 4, 8, 16, 32, 64, 128, 256],
+    l2: [0, 0.00001, 0.0001, 0.001, 0.01, 0.1], alphaSplit: [0.001, 0.005, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5],
+    alphaMerge: [0.001, 0.005, 0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.5], alpha: [0.0001, 0.001, 0.01, 0.1, 0.5, 1, 5, 10, 50, 100, 1000]
+  };
+  function optList(q) {
+    if (q.opts) return q.opts.slice();
+    var o = OPTV[q.k], L = [];
+    if (o === 'int' || (!o && q.step >= 1 && q.max - q.min <= 30)) { for (var i = Math.ceil(q.min); i <= q.max; i++) L.push(i); }
+    else if (o === 'k') { for (var j = Math.max(1, q.min); j <= Math.min(30, q.max); j++) L.push(j); [35, 40, 45, 50, 60, 75, 100].forEach(function (v) { if (v <= q.max) L.push(v); }); }
+    else if (o) L = o.filter(function (v) { return v >= q.min && v <= q.max; });
+    else { var a = q.min, b = q.max; for (var t = 0; t <= 10; t++) L.push(+(a + (b - a) * t / 10).toPrecision(3)); }
+    if (L.indexOf(q.def) < 0) L.push(q.def);
+    return L.sort(function (x, y) { return x - y; });
+  }
+  function tfEsc(v) { return esc(String(v)); }
+  function tfFilter(fid, opts, sel, def, single, add) {
+    var open = S.tfOpen === fid;
+    var chips = sel.length ? sel.map(function (v) { return '<span class="tf-chip' + (String(v) === String(def) ? ' def' : '') + '">' + tfEsc(fmtP(v)) + (single ? '' : '<i data-tf-rm="' + fid + '" data-v="' + tfEsc(v) + '" title="Remove">×</i>') + '</span>'; }).join('') : '<span class="tf-ph">Choose values…</span>';
+    var list = opts.map(function (v) { var on = sel.some(function (x) { return String(x) === String(v); }); return '<label class="tf-opt"><input type="' + (single ? 'radio' : 'checkbox') + '" name="' + I('tf') + fid + '" data-tf="' + fid + '" value="' + tfEsc(v) + '"' + (on ? ' checked' : '') + '>' + (String(v) === String(def) ? '<b><u>' + tfEsc(fmtP(v)) + '</u></b>' : tfEsc(fmtP(v))) + '</label>'; }).join('');
+    return '<div class="tf' + (open ? ' open' : '') + '"><button type="button" class="tf-btn" data-tf-open="' + fid + '">' + chips + '</button><div class="tf-drop">' +
+      '<div class="tf-top"><span>' + (single ? 'one value' : sel.length + ' selected') + ' · <b><u>underlined</u></b> = default</span>' + (single ? '' : '<span><a data-tf-all="' + fid + '">All</a> · <a data-tf-none="' + fid + '">None</a> · <a data-tf-def="' + fid + '">Default</a></span>') + '</div>' +
+      '<div class="tf-opts">' + list + '</div>' + (add ? '<div class="tf-add"><input data-tf-in="' + fid + '" placeholder="Type your own value"><button type="button" data-tf-add="' + fid + '">Add</button></div><p class="tf-err" data-tf-err="' + fid + '"></p>' : '') + '</div></div>';
+  }
+  function tfRow(no, name, code, desc, use, ctrl, hint, off) {
+    return '<div class="tf-row' + (off ? ' off' : '') + '"><span class="tf-n">' + no + '</span><div><b>' + esc(name) + '</b>' + (code ? '<code>' + esc(code) + '</code>' : '') + '<small>' + esc(desc) + '</small></div><div>' + use + '</div><div>' + ctrl + '<small class="tf-hint">' + hint + '</small></div></div>';
+  }
+  var SKN = { maxDepth: 'max_depth', minLeaf: 'min_samples_leaf', nTrees: 'n_estimators', maxFeatures: 'max_features', lr: 'learning_rate', subsample: 'subsample', colsample: 'colsample_bytree', lambda: 'lambda', gamma: 'gamma', maxLeaves: 'num_leaves', C: 'C', k: 'n_neighbors', weights: 'weights', epochs: 'max_iter', hidden: 'hidden_layer_sizes', l2: 'alpha (L2)', alphaSplit: 'alpha split', alphaMerge: 'alpha merge', alpha: 'alpha' };
+  function tmode() { return S.tmode || 'hand'; }
   function tuneUI(id) {
-    var a = ML.algo(id); if (!a.params.length) return '<div class="ml-tune"><p class="dpk">HYPERPARAMETER TUNING</p><p class="muted ml-hint">' + esc(a.name) + ' has no options to tune. Choose a model with options (Decision Tree, Random Forest, Gradient Boosting, KNN …).</p></div>';
-    var t = tuneState(id), L = tmet(), sp = space(id), nG = gridOf(sp).length;
-    var h = '<div class="ml-tune"><p class="dpk">HYPERPARAMETER TUNING · the search tries options with ' + (S.folds || 3) + '-fold cross-validation on the Training rows</p>' +
-      '<table class="tn-sp"><thead><tr><th>Search</th><th>Hyperparameter</th><th>Values to try <small>Grid: every value · Randomized: any value between the smallest and the largest</small></th></tr></thead><tbody>' +
-      a.params.map(function (q) { return '<tr' + (t.on[q.k] ? ' class="on"' : '') + '><td><input type="checkbox" data-tn-on="' + q.k + '"' + (t.on[q.k] ? ' checked' : '') + ' aria-label="Search ' + esc(q.label) + '"></td><td><b>' + esc(q.label) + '</b><small>' + esc(PDESC[q.k] || '') + '</small></td><td><input type="text" data-tn-v="' + q.k + '" value="' + esc(t.vals[q.k]) + '"' + (q.opts ? ' title="Choose from: ' + esc(q.opts.join(', ')) + '"' : '') + '></td></tr>'; }).join('') + '</tbody></table>' +
-      '<div class="tn-ctl"><label>Score <select data-tn="metric">' + L.map(function (m) { return '<option value="' + m[0] + '"' + (S.tmetric === m[0] ? ' selected' : '') + '>' + m[1] + (m[2] ? ' (higher is better)' : ' (lower is better)') + '</option>'; }).join('') + '</select></label>' +
-      '<label>Folds (k) <input type="number" data-tn="folds" min="2" max="10" step="1" value="' + (S.folds || 3) + '"></label><label>Randomized tries <input type="number" data-tn="iter" min="2" max="60" step="1" value="' + (S.iter || 10) + '"></label></div>' +
-      '<p class="muted ml-hint" id="' + I('tncount') + '">Grid Search: <b>' + nG + '</b> combinations × ' + (S.folds || 3) + ' folds = <b>' + nG * (S.folds || 3) + '</b> fits. Randomized Search: <b>' + Math.min(S.iter || 10, 999) + '</b> random combinations × ' + (S.folds || 3) + ' folds. Options not ticked keep the value in Options above.</p></div>';
+    var a = ML.algo(id), m = tmode(), t = tuneState(id), v = S.prm[id] || (S.prm[id] = ML.defaults(id)), L = tmet();
+    if (!S.tmetric) S.tmetric = L[0][0];
+    var MB = [['hand', 'By hand', 'you set one value per option · one model'], ['grid', 'Grid Search', 'every combination of the ticked values'], ['rand', 'Randomized Search', 'random combinations between the ticked values']];
+    var h = '<div class="ml-tune"><p class="dpk">METHOD</p><div class="tf-mbar">' + MB.map(function (x) { return '<button type="button" class="' + (m === x[0] ? 'on' : '') + '" data-tmeth="' + x[0] + '"><b>' + x[1] + '</b><span>' + x[2] + '</span></button>'; }).join('') + '</div>';
+    h += '<p class="dpk">' + MB.filter(function (x) { return x[0] === m; })[0][1].toUpperCase() + ' · ' + esc(a.name.toUpperCase()) + ' · ' + a.params.length + ' OPTION' + (a.params.length === 1 ? '' : 'S') + '</p>';
+    if (!a.params.length) h += '<p class="muted ml-hint">' + esc(a.name) + ' has no options to set' + (m === 'hand' ? '.' : ' or search: choose By hand, or a model with options (Decision Tree, Random Forest, Gradient Boosting, KNN …).') + '</p>';
+    else {
+      h += '<div class="tf-head"><span>#</span><span>Hyperparameter</span><span>Use</span><span>' + (m === 'hand' ? 'Value' : 'Values to try') + '</span></div>';
+      h += a.params.map(function (q, i) {
+        var opts = optList(q).concat((t.extra && t.extra[q.k]) || []).filter(function (x, j, A) { return A.map(String).indexOf(String(x)) === j; }); if (!q.opts) opts.sort(function (x, y) { return x - y; });
+        var fx = m === 'hand' || !t.on[q.k], use = m === 'hand' ? '' : '<span class="tf-mode"><button type="button" data-tf-mode="' + q.k + '|1" class="' + (t.on[q.k] ? 'on' : '') + '">Search</button><button type="button" data-tf-mode="' + q.k + '|0" class="' + (!t.on[q.k] ? 'on' : '') + '">Fixed</button></span>';
+        var ctrl = fx ? tfFilter('p:' + q.k, opts, [v[q.k]], q.def, true, true) : tfFilter('p:' + q.k, opts, t.vals[q.k] || [], q.def, false, true);
+        var hint = fx ? (m === 'hand' ? 'one value · or type your own' : 'one value · used in every try') : (t.vals[q.k] || []).length + ' value' + ((t.vals[q.k] || []).length === 1 ? '' : 's') + (q.opts ? '' : ' · allowed ' + fmtP(q.min) + ' to ' + fmtP(q.max));
+        return tfRow(i + 1, q.label, SKN[q.k] || q.k, PDESC[q.k] || '', use, ctrl, hint, m !== 'hand' && !t.on[q.k]);
+      }).join('');
+    }
+    var n = a.params.length, o = 0, k = S.folds || 3, it = S.iter || 10;
+    h += '<p class="tf-sub">' + (m === 'hand' ? 'Check settings (cross-validation)' : 'Search settings') + '</p>';
+    if (m === 'rand') { o = 1; h += tfRow(n + 1, 'Randomized tries', 'n_iter', 'how many random combinations are tried', '', tfFilter('iter', [5, 10, 20, 30, 50, 100].concat(S.iterX || []).filter(function (x, j, A) { return A.indexOf(x) === j; }).sort(function (x, y) { return x - y; }), [it], 10, true, true), 'one value · or type your own (2 to 100)'); }
+    h += tfRow(n + 1 + o, 'Score', 'scoring', m === 'hand' ? 'the metric reported for your model on every fold' : 'the metric used to choose the best combination', '', tfFilter('metric', L.map(function (x) { return x[1]; }), [L.filter(function (x) { return x[0] === S.tmetric; })[0][1]], L[0][1], true, false), L.map(function (x) { return x[1] + (x[2] ? ' ↑' : ' ↓'); }).join(' · ') + ' (↑ higher is better, ↓ lower is better)');
+    h += tfRow(n + 2 + o, 'Folds', 'cv (k)', m === 'hand' ? 'Training rows are split into k parts; your model is checked k times (mean ± spread)' : 'Training rows are split into k parts; each try is checked k times', '', tfFilter('folds', [3, 5, 10].concat(S.foldsX || []).filter(function (x, j, A) { return A.indexOf(x) === j; }).sort(function (x, y) { return x - y; }), [k], 3, true, true), 'one value · or type your own (2 to 10)');
+    h += '<p class="tf-sum" id="' + I('tncount') + '">' + tuneSum(id) + '</p></div>';
     return h;
   }
-  function tuneCount() { var e = $('tncount'); if (!e) return; var sp = space(S.algo), nG = gridOf(sp).length, k = S.folds || 3; e.innerHTML = 'Grid Search: <b>' + nG + '</b> combinations × ' + k + ' folds = <b>' + nG * k + '</b> fits. Randomized Search: <b>' + (S.iter || 10) + '</b> random combinations × ' + k + ' folds. Options not ticked keep the value in Options above.'; }
+  function tuneSum(id) {
+    var a = ML.algo(id), m = tmode(), k = S.folds || 3, met = tmet().filter(function (x) { return x[0] === S.tmetric; })[0] || tmet()[0], v = S.prm[id] || ML.defaults(id);
+    if (m === 'hand') return 'By hand: one model' + (a.params.length ? ' with ' + a.params.map(function (q) { return (SKN[q.k] || q.k) + ' = <b>' + esc(fmtP(v[q.k])) + '</b>'; }).join(' · ') : '') + '. Checked with <b>' + k + '-fold</b> cross-validation on Training, reported as <b>' + met[1] + '</b> (mean ± spread); Testing is evaluated as usual.' + (a.params.length ? ' <a class="lnk" data-reset="p">Default values</a>' : '');
+    var sp = space(id), t = tuneState(id), fixed = a.params.some(function (q) { return !t.on[q.k]; });
+    if (!sp.length) return 'Set at least one option to <b>Search</b> and tick its values.';
+    if (m === 'grid') { var nG = gridOf(sp).length; return 'Grid Search: ' + sp.map(function (s) { return '<b>' + s.vals.length + '</b> ' + (SKN[s.k] || s.k); }).join(' × ') + ' = <b>' + nG + '</b> combinations × ' + k + ' folds = <b>' + nG * k + ' fits</b>. Best by <b>' + met[1] + '</b>.' + (nG * k > 400 ? ' <span class="err">At most 400 fits: tick fewer values.</span>' : '') + (fixed ? '<br>Fixed options keep their one value in every try.' : ''); }
+    var it = S.iter || 10; return 'Randomized Search: <b>' + it + '</b> random combinations × ' + k + ' folds = <b>' + it * k + ' fits</b>, drawn between the smallest and largest ticked value of each option. Best by <b>' + met[1] + '</b>.' + (it * k > 400 ? ' <span class="err">At most 400 fits: fewer tries or folds.</span>' : '') + (fixed ? '<br>Fixed options keep their one value in every try.' : '');
+  }
+  function runLabel() { return tmode() === 'grid' ? 'Run Grid Search →' : tmode() === 'rand' ? 'Run Randomized Search →' : 'Build model →'; }
+  function tuneCount() { var e = $('tncount'); if (e) e.innerHTML = tuneSum(S.algo); }
+  function rerenderTune() { var w = $('tnwrap'); if (w) { w.innerHTML = tuneUI(S.algo); var g = $('mbgo'); if (g && !busy) g.textContent = runLabel(); } }
+  function tfParse(fid, raw) {
+    if (fid === 'folds') return /^\d+$/.test(raw) && +raw >= 2 && +raw <= 10 ? { v: +raw } : { e: 'Folds: a whole number from 2 to 10.' };
+    if (fid === 'iter') return /^\d+$/.test(raw) && +raw >= 2 && +raw <= 100 ? { v: +raw } : { e: 'Tries: a whole number from 2 to 100.' };
+    var q = ML.algo(S.algo).params.filter(function (x) { return 'p:' + x.k === fid; })[0]; if (!q) return { e: '' };
+    if (q.opts) return q.opts.indexOf(raw) >= 0 ? { v: raw } : { e: 'Allowed: ' + q.opts.join(', ') };
+    var x = Number(raw); if (raw === '' || !isFinite(x) || x < q.min || x > q.max) return { e: 'Type a number from ' + fmtP(q.min) + ' to ' + fmtP(q.max) + '.' };
+    if (q.step >= 1 && x !== Math.round(x)) return { e: 'Type a whole number.' };
+    return { v: x };
+  }
+  function tfSet(fid, val, on) { // on: undefined = single value; true/false = tick/untick
+    var t = tuneState(S.algo);
+    if (fid === 'folds') { S.folds = +val; return; } if (fid === 'iter') { S.iter = +val; return; }
+    if (fid === 'metric') { var L = tmet().filter(function (x) { return x[1] === val; })[0]; if (L) S.tmetric = L[0]; return; }
+    var k = fid.slice(2), q = ML.algo(S.algo).params.filter(function (x) { return x.k === k; })[0], v = q.opts ? String(val) : +val;
+    if (on === undefined) { (S.prm[S.algo] || (S.prm[S.algo] = ML.defaults(S.algo)))[k] = v; return; }
+    var A = (t.vals[k] || []).filter(function (x) { return String(x) !== String(v); }); if (on) A.push(v); if (!q.opts) A.sort(function (x, y) { return x - y; }); t.vals[k] = A;
+  }
+  function tfClick(e) {
+    var b = e.target.closest('[data-tmeth],[data-tf-open],[data-tf-mode],[data-tf-rm],[data-tf-all],[data-tf-none],[data-tf-def],[data-tf-add]');
+    if (!b) { if (S.tfOpen && !e.target.closest('.tf')) { S.tfOpen = null; rerenderTune(); } return false; }
+    var d = b.dataset, t = tuneState(S.algo), q;
+    if (d.tmeth) { S.tmode = d.tmeth; S.tfOpen = null; rerenderTune(); return true; }
+    if (d.tfRm) { var kk = d.tfRm.slice(2); q = ML.algo(S.algo).params.filter(function (x) { return x.k === kk; })[0]; tfSet(d.tfRm, q.opts ? d.v : +d.v, false); rerenderTune(); return true; }
+    if (d.tfOpen) { S.tfOpen = S.tfOpen === d.tfOpen ? null : d.tfOpen; rerenderTune(); return true; }
+    if (d.tfMode) { var p = d.tfMode.split('|'); t.on[p[0]] = p[1] === '1'; rerenderTune(); return true; }
+    var fid = d.tfAll || d.tfNone || d.tfDef;
+    if (fid) { var k2 = fid.slice(2); q = ML.algo(S.algo).params.filter(function (x) { return x.k === k2; })[0]; t.vals[k2] = d.tfAll ? optList(q).concat((t.extra && t.extra[k2]) || []) : d.tfNone ? [] : parseVals(q, (SPACE[S.algo] || {})[k2] || String(q.def)); rerenderTune(); return true; }
+    if (d.tfAdd) {
+      var inp = document.querySelector('#' + I('tnwrap') + ' [data-tf-in="' + d.tfAdd + '"]'), r = tfParse(d.tfAdd, inp ? inp.value.trim() : '');
+      if (r.e !== undefined) { var er = document.querySelector('#' + I('tnwrap') + ' [data-tf-err="' + d.tfAdd + '"]'); if (er) er.textContent = r.e; return true; }
+      if (d.tfAdd === 'folds') { S.foldsX = (S.foldsX || []).concat([r.v]); S.folds = r.v; S.tfOpen = null; }
+      else if (d.tfAdd === 'iter') { S.iterX = (S.iterX || []).concat([r.v]); S.iter = r.v; S.tfOpen = null; }
+      else { var k3 = d.tfAdd.slice(2); t.extra = t.extra || {}; t.extra[k3] = (t.extra[k3] || []).concat([r.v]); if (tmode() !== 'hand' && t.on[k3]) tfSet(d.tfAdd, r.v, true); else { tfSet(d.tfAdd, r.v); S.tfOpen = null; } }
+      rerenderTune(); return true;
+    }
+    return false;
+  }
+  function tfChange(e) {
+    var el = e.target, fid = el.getAttribute('data-tf'); if (!fid) return false;
+    if (el.type === 'radio') { tfSet(fid, el.value); S.tfOpen = null; } else tfSet(fid, el.value, el.checked);
+    rerenderTune(); return true;
+  }
+  function cvCheck(B) { // By hand: k-fold cross-validation of the one model on the Training rows
+    var p = prep(), k = Math.max(2, Math.min(10, S.folds || 3)), F = foldsOf(p, k), met = S.tmetric || tmet()[0][0], sc = [];
+    for (var f = 0; f < k; f++) { try { var v = foldScore(p, B.spec ? B.spec.id : S.algo, Object.assign({}, S.prm[S.algo] || ML.defaults(S.algo)), F, f, met); if (!isNaN(v)) sc.push(v); } catch (e) {} }
+    if (!sc.length) return null;
+    var mean = sc.reduce(function (x, y) { return x + y; }, 0) / sc.length, sd = sc.length > 1 ? Math.sqrt(sc.reduce(function (x, y) { return x + (y - mean) * (y - mean); }, 0) / (sc.length - 1)) : 0;
+    return { metric: met, label: (tmet().filter(function (x) { return x[0] === met; })[0] || [met, met])[1], mean: mean, sd: sd, k: k, scores: sc };
+  }
   function search(kind) {
     var msg = $('mbmsg'), err = check(); msg.textContent = err; if (err || busy) return;
     var id = S.algo, a = ML.algo(id), sp = space(id);
-    if (!sp.length) { msg.textContent = 'Tick at least one hyperparameter to search and give it values.'; return; }
+    if (!sp.length) { msg.textContent = 'Set at least one option to Search and tick its values.'; return; }
     var k = Math.max(2, Math.min(10, S.folds || 3)), metric = S.tmetric, hi = tmet().filter(function (m) { return m[0] === metric; })[0][2];
     var base = Object.assign(ML.defaults(id), S.prm[id] || {});
-    var C = kind === 'grid' ? gridOf(sp) : randOf(sp, Math.max(2, Math.min(60, S.iter || 10)), S.seed);
+    var C = kind === 'grid' ? gridOf(sp) : randOf(sp, Math.max(2, Math.min(100, S.iter || 10)), S.seed);
+    if (kind === 'rand' && C.length * k > 400) { msg.textContent = C.length + ' tries × ' + k + ' folds = ' + C.length * k + ' fits: at most 400 (fewer tries or folds).'; return; }
     if (kind === 'grid' && C.length * k > 400) { msg.textContent = 'The grid has ' + C.length + ' combinations (' + C.length * k + ' fits): untick a hyperparameter or give fewer values (at most 400 fits).'; return; }
     var p = prep(), F = foldsOf(p, k), res = C.map(function (c) { return { prm: c, sc: [] }; }), total = C.length * k, done = 0, t0 = performance.now();
-    busy = true; var btns = ['mbgo', 'tngrid', 'tnrand'].map(function (x) { return $(x); }); btns.forEach(function (b) { if (b) b.disabled = true; });
-    var g = $(kind === 'grid' ? 'tngrid' : 'tnrand'), bar = $('tnbar');
+    busy = true; var btns = [$('mbgo')]; btns.forEach(function (b) { if (b) b.disabled = true; });
+    var g = $('mbgo'), bar = $('tnbar');
     if (bar) { bar.hidden = false; bar.firstChild.style.width = '0%'; }
     (function step() {
       if (done >= total) return finish();
@@ -521,7 +632,7 @@
         done2();
       });
     }
-    function done2() { busy = false; btns = ['mbgo', 'tngrid', 'tnrand'].map(function (x) { return $(x); }); btns.forEach(function (b) { if (b) b.disabled = false; }); var a1 = $('tngrid'), a2 = $('tnrand'); if (a1) a1.textContent = 'Grid Search →'; if (a2) a2.textContent = 'Randomized Search →'; if (bar) bar.hidden = true; }
+    function done2() { busy = false; var g2 = $('mbgo'); if (g2) { g2.disabled = false; g2.textContent = runLabel(); } if (bar) bar.hidden = true; }
   }
   // heat map (grid) or scatter (randomized) of the cross-validation score over the first two searched options
   function searchViz(R) {
@@ -672,9 +783,9 @@
       var b;
       if ((b = e.target.closest('[data-algo]')) && !b.disabled) { S.algo = b.getAttribute('data-algo'); renderBuild(); return; }
       if ((b = e.target.closest('[data-reset]'))) { var id = b.getAttribute('data-reset') === 'p' && !$('enspanel').hidden ? S.ens : S.algo; S.prm[id] = ML.defaults(id); refreshTools(); return; }
-      if (e.target.closest('#' + I('mbgo'))) return predictSingle();
-      if (e.target.closest('#' + I('tngrid'))) return search('grid');
-      if (e.target.closest('#' + I('tnrand'))) return search('rand');
+      if (cfg.s4 && e.target.closest('#' + I('tnwrap')) && !e.target.closest('[data-reset]') && tfClick(e)) return;
+      if (cfg.s4 && S.tfOpen && !e.target.closest('#' + I('tnwrap'))) { S.tfOpen = null; rerenderTune(); }
+      if (e.target.closest('#' + I('mbgo'))) return !cfg.s4 || tmode() === 'hand' ? predictSingle() : search(tmode());
       if (e.target.closest('#' + I('allgo'))) return buildAll();
       if (e.target.closest('#' + I('ensgo'))) return predictEns();
       if ((b = e.target.closest('[data-rank]'))) { S.rankBy = b.getAttribute('data-rank'); renderAll(); renderRank(); return; }
@@ -694,6 +805,7 @@
     });
     sess.addEventListener('change', function (e) {
       var t = e.target, k;
+      if (cfg.s4 && tfChange(e)) return;
       if ((k = t.getAttribute('data-p'))) { var id = !$('enspanel').hidden ? S.ens : S.algo, st = S.prm[id] || (S.prm[id] = ML.defaults(id)); st[k] = t.tagName === 'SELECT' ? t.value : +t.value; }
       if ((k = t.getAttribute('data-eo'))) { S.ensOpt[k] = t.tagName === 'SELECT' ? t.value : +t.value; if (k === 'base') { /* keep */ } }
       if ((k = t.getAttribute('data-em'))) S.ensOpt.models[k] = t.checked;
