@@ -257,7 +257,7 @@
     P.forEach(function (q) {
       h += '<tr><th><b>' + esc(q.name) + '</b><span class="c4-imp"><i style="width:' + (100 * q.imp).toFixed(0) + '%"></i></span></th>';
       if (q.type === 'num') {
-        q.means.forEach(function (m) { var z = (m - q.mean) / q.sd, a = Math.min(1, Math.abs(z) / 1.5); h += '<td style="background:' + (z >= 0 ? 'rgba(38,137,13,' : 'rgba(0,0,0,') + (0.06 + 0.7 * a).toFixed(2) + ');color:' + (a > 0.6 ? '#fff' : '#000') + '"><b>' + f2(m, Math.abs(m) < 10 ? 2 : 1) + '</b><small>' + (z >= 0 ? '+' : '−') + Math.abs(z).toFixed(1) + ' sd</small></td>'; });
+        q.means.forEach(function (m) { var z = (m - q.mean) / q.sd, a = Math.min(1, Math.abs(z) / 1.5); h += '<td style="background:' + (z >= 0 ? 'rgba(38,137,13,' : 'rgba(0,0,0,') + (0.06 + 0.7 * a).toFixed(2) + ');color:' + (a > 0.6 ? '#fff' : '#000') + '"><b>' + f2(m, Math.abs(m) < 10 ? 2 : 1) + '</b></td>'; });
         h += '<td class="all"><b>' + f2(q.mean, Math.abs(q.mean) < 10 ? 2 : 1) + '</b></td>';
       } else {
         q.counts.forEach(function (t, g) { var lv = Object.keys(t).sort(function (a, b) { return t[b] - t[a]; })[0], sh = t[lv] / q.N[g], base = q.all[lv] / q.n, a = Math.min(1, Math.max(0, sh - base) * 2.2); h += '<td style="background:rgba(38,137,13,' + (0.06 + 0.7 * a).toFixed(2) + ');color:' + (a > 0.6 ? '#fff' : '#000') + '"><b>' + esc(lv) + '</b><small>' + pct(sh, 0) + ' of cluster</small></td>'; });
@@ -265,7 +265,7 @@
       }
       h += '</tr>';
     });
-    return h + '</tbody></table></div><p class="muted ml-hint">Green = above the average of all rows (numbers) or a level much more common than in all rows (categories); grey = below the average. Features are ordered by importance: how strongly they separate the clusters (ANOVA F for numbers, Cramér’s V for categories).</p>';
+    return h + '</tbody></table></div>';
   }
   function boxes(q, names) { // one numerical feature: a box plot per cluster (cluster comparison view)
     var all = [].concat.apply([], q.vals), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), d = hi - lo || 1, W = 460, rowH = 30, L = 110, w = W - L - 20, H = q.vals.length * rowH + 34;
