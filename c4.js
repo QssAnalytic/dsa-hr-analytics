@@ -632,9 +632,9 @@
     var order = its.map(function (x, i) { return i; }).sort(function (a, b) { return (freq[b] || 0) - (freq[a] || 0); });
     h += '</div><div><p class="dpk">ROLES OF THE ITEMS · ' + its.length + ' items</p><input type="search" class="dps" placeholder="Search items…" data-aq value="' + esc(A.q) + '"><div class="c4-roles">' +
       order.map(function (i) { var nm = its[i], r = role(nm); return '<div class="c4-role" data-name="' + esc(nm.toLowerCase()) + '"' + (A.q && nm.toLowerCase().indexOf(A.q.toLowerCase()) < 0 ? ' hidden' : '') + '><span>' + esc(nm) + ' <small>' + pct((freq[i] || 0) / (Bk.tx.length || 1)) + '</small></span><select data-arole="' + esc(nm) + '"><option value="both"' + (r === 'both' ? ' selected' : '') + '>Both</option><option value="ant"' + (r === 'ant' ? ' selected' : '') + '>Antecedent only</option><option value="cons"' + (r === 'cons' ? ' selected' : '') + '>Consequent only (target)</option><option value="none"' + (r === 'none' ? ' selected' : '') + '>Leave out</option></select></div>'; }).join('') + '</div>' +
-      '<p class="muted ml-hint">Both = the item may be on either side of a rule. Consequent only = the target you want to predict (e.g. “what leads to buying beer?”).</p></div></div>';
-    h += '<p class="dpk" style="margin-top:18px">RULE CRITERIA · set before building</p><div class="ml-prm"><label><span>Min support % (rule)</span><input type="number" data-ao="minSup" min="0.1" max="90" step="0.1" value="' + A.minSup + '"></label><label><span>Min confidence %</span><input type="number" data-ao="minConf" min="1" max="100" step="1" value="' + A.minConf + '"></label><label><span>Min lift</span><input type="number" data-ao="minLift" min="0" max="50" step="0.1" value="' + A.minLift + '"></label><label><span>Max antecedents</span><input type="number" data-ao="maxAnt" min="1" max="5" step="1" value="' + A.maxAnt + '"></label></div>' +
-      '<p class="muted ml-hint">Min support = a rule’s items (antecedent and consequent together) must be in at least this share of the baskets. Support = share of baskets with the item set. Confidence = rule support ÷ antecedent support. Lift = confidence ÷ consequent support (1 = no link, above 1 = bought together more than by chance).</p>' +
+      '</div></div>';
+    h += '<button type="button" class="btn ghostb c4-optb" data-c4="aopt" aria-expanded="' + !!A.opt + '" style="margin-top:18px">Options ' + (A.opt ? '▴' : '▾') + '</button><div' + (A.opt ? '' : ' hidden') + '><p class="dpk">RULE CRITERIA</p><div class="ml-prm"><label><span>Min support % (rule)</span><input type="number" data-ao="minSup" min="0.1" max="90" step="0.1" value="' + A.minSup + '"></label><label><span>Min confidence %</span><input type="number" data-ao="minConf" min="1" max="100" step="1" value="' + A.minConf + '"></label><label><span>Min lift</span><input type="number" data-ao="minLift" min="0" max="50" step="0.1" value="' + A.minLift + '"></label><label><span>Max antecedents</span><input type="number" data-ao="maxAnt" min="1" max="5" step="1" value="' + A.maxAnt + '"></label></div>' +
+      '</div>' +
       '<div class="dpfoot"><p id="x4armsg" class="err" role="alert"></p><button id="x4argo" type="button" class="btn" style="margin-left:auto">Build rules →</button></div>';
     box.innerHTML = h;
   }
@@ -699,6 +699,7 @@
       if (e.target.closest('#x4clgo')) return runCl();
       if (e.target.closest('[data-cl-elbow]')) return elbow();
       if ((b = e.target.closest('[data-pt]'))) { var bar = b.closest('.c4-pbar'), key = bar.getAttribute('data-pkey'), t = b.getAttribute('data-pt'), L = C.open[key], ix = L.indexOf(t); if (ix >= 0) L.splice(ix, 1); else { L.push(t); if (L.length > 2) L.shift(); } showPanes($('x4clout'), key); return; }
+      if ((b = e.target.closest('[data-c4="aopt"]'))) { A.opt = !A.opt; renderAr(); return; }
       if ((b = e.target.closest('[data-c4="kopt"]'))) { C.kopt = !C.kopt; renderCl(); return; }
       if ((b = e.target.closest('[data-c4]'))) { var f = $('b-full'); if (f) f.click(); return; }
       if ((b = e.target.closest('[data-afmt]'))) { A.fmt = b.getAttribute('data-afmt'); A.roles = {}; renderAr(); return; }
