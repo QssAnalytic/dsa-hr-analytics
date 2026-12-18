@@ -1,7 +1,7 @@
 /* Session 3 · Machine learning in the Statistics Lab.
    One shared setup (target, features, Training / Testing partition) and four tools, one open at a time:
    Build a model (one algorithm → Predict adds the prediction columns to the data), All models (every algorithm for the
-   target, ranked by the metric you choose), Ensemble learning (Bagging, Random Forest, Boosting, Voting, Stacking) and
+   target, ranked by the metric you choose), Ensemble learning (Bagging, Random Forest, Boosting, Voting) and
    Evaluate (MAE, MSE, RMSE, R², MAPE · Accuracy, Precision, Recall, F1, confusion matrix, ROC, AUC, Gini).
    The models themselves are in ml.js. */
 (function () {
@@ -244,12 +244,12 @@
     ['rf', 'Random Forest', 'bagging of trees + a random subset of features at each split'],
     ['gb', 'Gradient Boosting', 'trees in sequence · each one corrects the errors of the ones before'],
     ['ada', 'AdaBoost', 'boosting: wrongly classified rows get more weight · classification'],
-    ['voting', 'Voting', 'different models vote (classes) or are averaged (numbers)'],
-    ['stacking', 'Stacking', 'a meta model learns how to combine the base models’ predictions']
+    ['voting', 'Voting', 'different models vote (classes) or are averaged (numbers)']
   ];
   function renderEns() {
     var task = taskOf(), reg = task === 'reg', A = ML.algosFor(task), o = S.ensOpt;
     if (reg && S.ens === 'ada') S.ens = 'bagging';
+    if (S.ens === 'stacking') S.ens = 'voting';
     if (!o.base || !A.some(function (a) { return a.id === o.base; })) o.base = 'tree';
     if (!o.models || o.modelsFor !== task) { o.models = reg ? { linreg: 1, rf: 1, gb: 1 } : { logit: 1, rf: 1, gb: 1 }; o.modelsFor = task; }
     var h = '<div class="ml-two"><div><p class="dpk">ENSEMBLE METHOD</p><div class="pr-methods ml-algos">' + ENS.map(function (e) { var dis = reg && e[0] === 'ada'; return '<button type="button" data-ens="' + e[0] + '" class="' + (S.ens === e[0] ? 'on' : '') + '"' + (dis ? ' disabled title="AdaBoost here is for classification"' : '') + '><b>' + e[1] + '</b><span>' + e[2] + '</span></button>'; }).join('') + '</div></div><div class="ml-opt"><p class="dpk">OPTIONS · ' + ENS.filter(function (e) { return e[0] === S.ens; })[0][1].toUpperCase() + '</p>';
