@@ -462,33 +462,54 @@
     var cs = cols().filter(function (c) { return !c.id || c.name === C.label; });
     var h = '<div class="dl"><div class="dl-hd"><div><p class="dl-ey">Kohonen · self-organizing map<i></i></p><h3>' + R.W + ' × ' + R.H + ' map · ' + R.M.n.toLocaleString('en-US') + ' rows · ' + R.F.length + ' features</h3><p class="dl-sub">Neighbouring cells hold similar rows · ' + R.ms + ' ms</p></div>' +
       '<div class="dl-hk"><p>Cells used</p><b>' + new Set(Array.from(R.lab)).size + ' / ' + R.W * R.H + '</b><span>cells with at least one row</span></div><div class="dl-hk"><p>Quantization error</p><b>' + f2(R.qe) + '</b><span>mean distance of a row to its cell</span></div></div>';
-    h += '<section class="dl-p dl-pi"><p class="dl-pt">Visualize the map by a feature</p><div class="c4-axs"><label>Colour the cells by <select data-kviz><option value="__u"' + (C.viz === '__u' ? ' selected' : '') + '>(U-matrix: distance to neighbouring cells)</option><option value="__n"' + (C.viz === '__n' ? ' selected' : '') + '>(number of rows)</option>' + cs.filter(function (c) { return c.name.charAt(0) !== '$'; }).map(function (c) { return '<option' + (c.name === C.viz ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label><label>Write in the cells <select data-klab><option value="">(counts only)</option>' + cs.filter(function (c) { return !c.numeric; }).map(function (c) { return '<option' + (c.name === C.label ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label></div><div id="x4kmap">' + kmap(R) + '</div></section>';
+    h += '<section class="dl-p dl-pi"><p class="dl-pt">Visualize the map by a feature</p><div class="c4-axs"><label>Colour the dots by <select data-kviz><option value="__u"' + (C.viz === '__u' ? ' selected' : '') + '>(U-matrix: distance to neighbouring cells)</option><option value="__n"' + (C.viz === '__n' ? ' selected' : '') + '>(number of rows)</option>' + cs.filter(function (c) { return c.name.charAt(0) !== '$'; }).map(function (c) { return '<option' + (c.name === C.viz ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label><label>Names next to dots <select data-klab><option value="">(no names)</option>' + cs.filter(function (c) { return !c.numeric; }).map(function (c) { return '<option' + (c.name === C.label ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label></div><div id="x4kmap">' + kmap(R) + '</div></section>';
     h += '<div class="c4-act">' + newCols(R) + '<div class="dup-act"><button type="button" class="btn" data-c4="open">Open data with the map position ↗</button></div></div></div>';
     var o = $('x4clout'); o.innerHTML = h; o.hidden = false; setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
   }
   function kmap(R) {
-    var T = table(), W = R.W, H = R.H, U = W * H, cell = {}, j = T.head.indexOf(C.viz), jl = C.label ? T.head.indexOf(C.label) : -1;
-    for (var u = 0; u < U; u++) cell[u] = { n: 0, s: 0, c: 0, cat: {}, names: [] };
-    var cs = cols(), vc = cs.filter(function (c) { return c.name === C.viz; })[0], isNum = vc && vc.numeric;
-    for (var i = 0; i < R.M.n; i++) { var e = cell[R.lab[i]]; e.n++; if (j >= 0) { var v = T.rows[i][j]; if (isNum) { var x = num(v); if (!isNaN(x)) { e.s += x; e.c++; } } else { var s = miss(v) ? '(missing)' : String(v).trim(); e.cat[s] = (e.cat[s] || 0) + 1; } } if (jl >= 0) e.names.push(String(T.rows[i][jl])); }
-    var levels = [], lo = Infinity, hi = -Infinity, umx = Math.max.apply(null, Array.from(R.um)), nmx = 0;
-    if (j >= 0 && !isNum) { var tot = {}; T.rows.forEach(function (r) { var s2 = miss(r[j]) ? '(missing)' : String(r[j]).trim(); tot[s2] = (tot[s2] || 0) + 1; }); levels = Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a]; }).slice(0, 8); }
-    for (u = 0; u < U; u++) { if (cell[u].c) { var m = cell[u].s / cell[u].c; lo = Math.min(lo, m); hi = Math.max(hi, m); } nmx = Math.max(nmx, cell[u].n); }
-    var cw = Math.min(118, Math.floor(860 / W)), chh = Math.max(64, Math.min(104, cw * 0.82)), h = '<div class="c4-map" style="grid-template-columns:repeat(' + W + ',' + cw + 'px)">';
+    var T = table(), W = R.W, H = R.H, U = W * H, j = T.head.indexOf(C.viz), jl = C.label ? T.head.indexOf(C.label) : -1;
+    var cs = cols(), vc = cs.filter(function (c) { return c.name === C.viz; })[0], isNum = vc && vc.numeric, cell = [];
+    for (var u = 0; u < U; u++) cell[u] = [];
+    for (var i = 0; i < R.M.n; i++) cell[R.lab[i]].push(i);
+    var levels = [], lo = Infinity, hi = -Infinity, umx = Math.max.apply(null, Array.from(R.um)), nmx = 0, lvi = {};
+    if (j >= 0 && !isNum) { var tot = {}; T.rows.forEach(function (r) { var s2 = miss(r[j]) ? '(missing)' : String(r[j]).trim(); tot[s2] = (tot[s2] || 0) + 1; }); levels = Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a]; }).slice(0, 8); levels.forEach(function (l, q) { lvi[l] = q; }); }
+    if (j >= 0 && isNum) T.rows.forEach(function (r) { var x = num(r[j]); if (!isNaN(x)) { lo = Math.min(lo, x); hi = Math.max(hi, x); } });
+    for (u = 0; u < U; u++) nmx = Math.max(nmx, cell[u].length);
+    var cw = Math.max(90, Math.min(160, Math.floor(940 / W))), ch = cw, L = 34, Tp = 8, B = 40, VW = L + W * cw + 8, VH = Tp + H * ch + B, big = R.M.n > 400;
+    var rnd = (function (s) { return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; })(7 + (C.seed | 0));
+    var colOf = function (r) {
+      if (j < 0) return '#1A1A24';
+      var v = T.rows[r][j];
+      if (isNum) { var x = num(v); if (isNaN(x)) return '#BDBDBD'; var t = hi > lo ? (x - lo) / (hi - lo) : 0.5; return 'rgba(38,137,13,' + (0.18 + 0.82 * t).toFixed(2) + ')'; }
+      var s2 = miss(v) ? '(missing)' : String(v).trim(); return s2 in lvi ? PAL[lvi[s2]] : '#9A9AA8';
+    };
+    var h = '<div class="c4-kw"><svg class="c4-ksvg" viewBox="0 0 ' + VW + ' ' + VH + '" style="max-width:' + VW + 'px" role="img" aria-label="Kohonen map, one dot per row">';
     for (var y = 0; y < H; y++) for (var x2 = 0; x2 < W; x2++) {
-      var uu = y * W + x2, c = cell[uu], bg = '#F2F2F2', ink = '#000', main = '';
-      if (C.viz === '__u') { var t = umx ? R.um[uu] / umx : 0; bg = 'rgba(0,0,0,' + (0.05 + 0.85 * t).toFixed(2) + ')'; ink = t > 0.55 ? '#fff' : '#000'; main = f2(R.um[uu]); }
-      else if (C.viz === '__n') { var t2 = nmx ? c.n / nmx : 0; bg = c.n ? 'rgba(38,137,13,' + (0.08 + 0.85 * t2).toFixed(2) + ')' : '#fff'; ink = t2 > 0.55 ? '#fff' : '#000'; main = String(c.n); }
-      else if (c.n && isNum && c.c) { var mm = c.s / c.c, t3 = hi > lo ? (mm - lo) / (hi - lo) : 0.5; bg = 'rgba(38,137,13,' + (0.06 + 0.88 * t3).toFixed(2) + ')'; ink = t3 > 0.55 ? '#fff' : '#000'; main = f2(mm, Math.abs(mm) < 10 ? 2 : 0); }
-      else if (c.n && !isNum && j >= 0) { var top = Object.keys(c.cat).sort(function (a, b) { return c.cat[b] - c.cat[a]; })[0], li = levels.indexOf(top), share = c.cat[top] / c.n; bg = li >= 0 ? PAL[li] : '#9A9AA8'; ink = '#fff'; main = top + (share < 1 ? ' · ' + pct(share, 0) : ''); }
-      else if (!c.n) { bg = '#fff'; }
-      var nmz = c.names.slice(0, 3).join(', ') + (c.names.length > 3 ? ' +' + (c.names.length - 3) : '');
-      h += '<div class="c4-cell' + (c.n ? '' : ' empty') + '" style="height:' + chh + 'px;background:' + bg + ';color:' + ink + '" title="' + esc('X' + x2 + ' Y' + y + ' · ' + c.n + ' rows' + (c.names.length ? ': ' + c.names.join(', ') : '')) + '"><span class="xy">X' + x2 + ' Y' + y + '</span><b>' + esc(main) + '</b><small>' + (c.n ? c.n + ' row' + (c.n > 1 ? 's' : '') : 'empty') + '</small>' + (nmz && C.viz !== '__u' ? '<em>' + esc(nmz) + '</em>' : '') + '</div>';
+      var uu = y * W + x2, X = L + x2 * cw, Y = Tp + y * ch, fill = '#fff';
+      if (C.viz === '__u') { var umn = Math.min.apply(null, Array.from(R.um)); fill = 'rgba(0,0,0,' + (0.02 + 0.38 * (umx > umn ? (R.um[uu] - umn) / (umx - umn) : 0)).toFixed(2) + ')'; }
+      else if (C.viz === '__n') fill = cell[uu].length ? 'rgba(38,137,13,' + (0.04 + 0.3 * cell[uu].length / nmx).toFixed(2) + ')' : '#fff';
+      h += '<rect x="' + X + '" y="' + Y + '" width="' + cw + '" height="' + ch + '" fill="' + fill + '" stroke="#DADAE2"><title>' + esc('X' + x2 + ' Y' + y + ' · ' + cell[uu].length + ' rows' + (C.viz === '__u' ? ' · U ' + f2(R.um[uu]) : '')) + '</title></rect>';
+      var c = cell[uu], n = c.length;
+      if (n) h += '<text x="' + (X + cw - 5) + '" y="' + (Y + 12) + '" text-anchor="end" font-size="10" fill="#9a9aa6">' + n + '</text>';
+      if (!n) continue;
+      if (jl >= 0 && j >= 0 && !isNum) c = c.slice().sort(function (a, b) { var sa = String(T.rows[a][j]).trim(), sb = String(T.rows[b][j]).trim(); return (lvi[sa] == null ? 99 : lvi[sa]) - (lvi[sb] == null ? 99 : lvi[sb]); });
+      var named = jl >= 0 && n <= 2 * Math.floor((ch - 18) / 13);
+      if (named) {
+        var col = n > Math.floor((ch - 18) / 13) || (n > 6 && cw >= 140) ? 2 : 1, rows = Math.ceil(n / col), sp = Math.min(15, (ch - 18) / rows), oy = Y + 16 + (ch - 16 - (rows - 1) * sp) / 2, mx = col === 2 ? Math.floor(cw / 2 - 16) : cw - 22, fs = col === 2 ? 10 : 10.5;
+        c.forEach(function (r, k) {
+          var cx = X + (col === 2 ? (k < rows ? 9 : cw / 2 + 3) : Math.max(9, cw / 2 - 34)), cy = oy + (k % rows) * sp, nm = String(T.rows[r][jl]), mc = Math.floor(mx / (fs * 0.56));
+          h += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4.4" fill="' + colOf(r) + '" stroke="#fff" stroke-width="1"><title>' + esc(nm) + '</title></circle><text x="' + (cx + 7).toFixed(1) + '" y="' + (cy + 3.5).toFixed(1) + '" font-size="' + fs + '" fill="#1A1A24">' + esc(nm.length > mc ? nm.slice(0, mc - 1) + '…' : nm) + '</text>';
+        });
+      } else {
+        var rr = big ? 2.2 : 3.6, R0 = (Math.min(cw, ch) / 2 - 8) * Math.min(1, 0.35 + Math.sqrt(n / Math.max(1, nmx)));
+        c.forEach(function (r) { var a = rnd() * 2 * Math.PI, q = Math.sqrt(rnd()) * R0; h += '<circle cx="' + (X + cw / 2 + Math.cos(a) * q).toFixed(1) + '" cy="' + (Y + ch / 2 + 4 + Math.sin(a) * q * 0.92).toFixed(1) + '" r="' + rr + '" fill="' + colOf(r) + '"' + (big ? ' fill-opacity=".75"' : ' stroke="#fff" stroke-width=".8"') + '>' + (jl >= 0 ? '<title>' + esc(String(T.rows[r][jl])) + '</title>' : '') + '</circle>'; });
+      }
     }
-    h += '</div>';
-    if (j >= 0 && !isNum) h += '<p class="dl-leg">' + levels.map(function (l, q) { return '<span><i style="background:' + PAL[q] + ';height:12px;width:12px"></i>' + esc(l) + '</span>'; }).join('') + '<span class="muted">cell colour = most frequent ' + esc(C.viz) + ', with its share</span></p>';
-    else if (C.viz === '__u') h += '<p class="muted ml-hint">U-matrix: dark cells are far from their neighbours, so they are borders between groups; light areas are groups of similar rows.</p>';
-    else if (isNum) h += '<p class="muted ml-hint">Darker green = higher mean ' + esc(C.viz) + ' (' + f2(lo, 1) + ' to ' + f2(hi, 1) + ').</p>';
+    for (x2 = 0; x2 < W; x2++) h += '<text x="' + (L + x2 * cw + cw / 2) + '" y="' + (Tp + H * ch + 15) + '" text-anchor="middle" font-size="11" fill="#747480">' + x2 + '</text>';
+    for (y = 0; y < H; y++) h += '<text x="' + (L - 8) + '" y="' + (Tp + y * ch + ch / 2 + 4) + '" text-anchor="end" font-size="11" fill="#747480">' + y + '</text>';
+    h += '<text x="' + (L + W * cw / 2) + '" y="' + (VH - 6) + '" text-anchor="middle" font-size="11.5" font-weight="700">$KX-Kohonen</text><text transform="translate(11 ' + (Tp + H * ch / 2) + ') rotate(-90)" text-anchor="middle" font-size="11.5" font-weight="700">$KY-Kohonen</text></svg></div>';
+    if (j >= 0 && !isNum) h += '<p class="dl-leg">' + levels.map(function (l, q) { return '<span><i style="background:' + PAL[q] + ';height:11px;width:11px;border-radius:50%"></i>' + esc(l) + '</span>'; }).join('') + '</p>';
+    else if (isNum) h += '<p class="dl-leg"><span><i style="background:rgba(38,137,13,.18);height:11px;width:11px;border-radius:50%"></i>' + f2(lo, 1) + '</span><span><i style="background:rgba(38,137,13,1);height:11px;width:11px;border-radius:50%"></i>' + f2(hi, 1) + ' ' + esc(C.viz) + '</span></p>';
     return h;
   }
   function anOut(R) {
