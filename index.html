@@ -516,7 +516,8 @@ body.reporting .addrep{display:inline-block}.addrep.done{background:#2DB757;colo
 #b-export{background:transparent !important;color:#fff !important;border:1px solid #5A5A68 !important}
 #b-export:hover{border-color:var(--y) !important;color:var(--y) !important}
 #py-start{background:var(--y) !important;color:#1A1A24 !important;border-color:var(--y) !important}
-#py-s1{background:transparent !important;color:var(--y) !important;border:1px solid var(--y) !important}
+#py-s1,#r-s1{background:transparent !important;color:var(--y) !important;border:1px solid var(--y) !important}
+.langseg{display:inline-flex;border:1px solid var(--y);border-radius:8px;overflow:hidden;margin-right:6px}.langseg button{background:transparent;color:#fff;border:0;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.langseg button[aria-pressed='true']{background:var(--y);color:#1A1A24}
 .labhint{list-style:none;display:flex;gap:26px;margin:0;padding:12px 16px;background:#24242E;color:#C4C4CD;font-size:13px;flex-wrap:wrap}
 .labhint li b{color:var(--y);margin-right:6px}
 .repempty{display:grid;gap:18px;padding:30px 32px}
@@ -936,13 +937,13 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
 <p id='repmsg' class='upmsg2' role='status'></p>
 <div id='repempty' class='repempty'><p class='re-t'><b>Your report is empty.</b> Build it in three steps:</p><ol class='flow dark'><li class='now'><i>1</i><span><b>Turn on Create report</b><small>The switch in the top menu</small></span></li><li><i>2</i><span><b>Add analyses</b><small>“+ Add to report” on any table or chart</small></span></li><li><i>3</i><span><b>Download</b><small>PDF report or 16:9 slides</small></span></li></ol><button id='re-on' type='button' class='btn'>Turn on Create report and go to the data →</button></div>
 <div id='repitems' class='repitems'></div>
-</div></section><section id='lab' class='sec labsec'><div class='wrap'><div class='sh'><div><p class='kick'>PYTHON + CLAUDE IN CHROME</p><h2>Python Lab</h2></div></div><button id='labback' type='button' class='lnk labback'>× Close Lab</button>
-<p class='p labl'>Python runs right here in your browser (pandas, NumPy, SciPy, statsmodels, scikit-learn, XGBoost, matplotlib). The data loaded in the Data workspace is ready as <code>df</code>.</p>
+</div></section><section id='lab' class='sec labsec'><div class='wrap'><div class='sh'><div><p class='kick'>PYTHON + CLAUDE IN CHROME</p><h2>Python &amp; R Lab</h2></div></div><button id='labback' type='button' class='lnk labback'>× Close Lab</button>
+<p class='p labl'>Python (pandas, NumPy, SciPy, statsmodels, scikit-learn, XGBoost, matplotlib) and R (base R, stats, graphics) run right here in your browser. Switch a tab between 🐍 Python and Ⓡ R; the data loaded in the Data workspace is ready as <code>df</code> in both.</p>
 <div class='lab'>
 <div class='nbk'>
 <div id='labtabs' class='ltabs' role='tablist' aria-label='Lab notebooks'></div>
 <div class='nbbar'><p id='pystat' class='pystat'><i></i><span>Python not started</span></p>
-<div class='nbbtns'><button id='py-s1' type='button' class='btn sm' title='Opens a new Lab tab with the Session 1 Python cells'>🐍 Session 1 · Python practice</button><button id='py-start' type='button' class='btn sm ghost'>Start Python ▶</button><button id='py-runall' type='button' class='btn sm ghost' disabled>Run all</button><button id='py-add' type='button' class='btn sm ghost'>+ Cell</button><button id='py-dl' type='button' class='btn sm ghost'>Download .ipynb ↓</button></div></div>
+<div class='nbbtns'><span class='langseg' role='group' aria-label='Language of this tab'><button id='lang-py' type='button' aria-pressed='true'>🐍 Python</button><button id='lang-r' type='button' aria-pressed='false'>Ⓡ R</button></span><button id='py-s1' type='button' class='btn sm' title='Opens a new Lab tab with the Session 1 Python cells'>🐍 Session 1 · Python practice</button><button id='r-s1' type='button' class='btn sm' title='Opens a new R tab with the Session 1 R cells'>Ⓡ Session 1 · R practice</button><button id='py-start' type='button' class='btn sm ghost'>Start Python ▶</button><button id='py-runall' type='button' class='btn sm ghost' disabled>Run all</button><button id='py-add' type='button' class='btn sm ghost'>+ Cell</button><button id='py-dl' type='button' class='btn sm ghost'>Download .ipynb ↓</button></div></div>
 <ol class='labhint' id='labhint'><li><b>1</b>Start Python (≈10 s, once)</li><li><b>2</b>Run a cell with ▶ or Shift + Enter</li><li><b>3</b>Download the .ipynb or open it in Colab</li></ol><p id='pymsg' class='pymsg' role='status'></p>
 <div id='cellsbox' class='lcells'></div>
 </div>
@@ -1093,7 +1094,7 @@ html[lang=az] .ci-en,html:not([lang=az]) .ci-az{display:none}
   var m=/^#session-([1-6])$/.exec(location.hash);if(m&&m[1]!=="1")show(+m[1]);
 })();
 </script>
-<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796923400'></script><script src='steps.js?v=1797400000'></script><script src='ml.js?v=1797644500'></script><script src='tree.js?v=1797026000'></script><script src='s3.js?v=1797644600'></script><script src='c4.js?v=1797626500'></script><script src='dep4.js?v=1797400000'></script><script src='autoprep.js?v=1797400000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796913500'></script><script src='lab.js?v=1796376000'></script><script src='s1python.js?v=1795808000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796428700'></script><script src='dup.js?v=1796373000'></script><script src='prep.js?v=1796429600'></script><script src='quality.js?v=1796429600'></script><script src='s2code.js?v=1796428300'></script><script>
+<script>window.LAB_ON=true;window.LAB_CDN=true;</script><script src='stats.js?v=1795731672'></script><script src='upload.js?v=1796358000'></script><script src='pdfzip.js?v=1796369000'></script><script src='hero.js?v=1796923400'></script><script src='steps.js?v=1797400000'></script><script src='ml.js?v=1797644500'></script><script src='tree.js?v=1797026000'></script><script src='s3.js?v=1797644600'></script><script src='c4.js?v=1797626500'></script><script src='dep4.js?v=1797400000'></script><script src='autoprep.js?v=1797400000'></script><script src='dist.js?v=1795731672'></script><script src='report.js?v=1796913500'></script><script src='lab.js?v=1797646000'></script><script src='s1python.js?v=1795808000'></script><script src='s1r.js?v=1797646000'></script><script src='ci.js?v=1796342000'></script><script src='diag.js?v=1796428700'></script><script src='dup.js?v=1796373000'></script><script src='prep.js?v=1796429600'></script><script src='quality.js?v=1796429600'></script><script src='s2code.js?v=1796428300'></script><script>
 /* Session 2 tools: one at a time. Opening a tool closes the other tools and their results, so the new one is not added below. */
 (function () {
   var box = document.querySelector('#sess2 .wsbtns'); if (!box) return;
@@ -1121,4 +1122,4 @@ var on=document.getElementById('re-on');if(on)on.addEventListener('click',functi
 [].forEach.call(document.querySelectorAll('[data-golab]'),function(a){a.addEventListener('click',function(e){e.preventDefault();if(window.HRLab)HRLab.open()})});
 var st=document.getElementById('pystat'),h=document.getElementById('labhint');if(st&&h&&window.MutationObserver){new MutationObserver(function(){h.hidden=/ready|hazır|running/i.test(st.textContent)}).observe(st,{subtree:true,childList:true,characterData:true})}
 })();
-</script><script src='assistant/dsa-dom.js?v=1'></script><script src='assistant/dsa-agent.js?v=1'></script><script src='assistant/dsa-chat.js?v=1'></script><script src='assistant/dsa-lab.js?v=1'></script></body></html>
+</script><script src='assistant/dsa-dom.js?v=1'></script><script src='assistant/dsa-agent.js?v=1'></script><script src='assistant/dsa-chat.js?v=1'></script><script src='assistant/dsa-lab.js?v=1797646000'></script></body></html>

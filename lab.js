@@ -13,6 +13,39 @@
           if (ent) return Promise.all(ent.parts.map(function (p) { return real(BASE + p).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status + " for " + p); return r.text(); }); }))
             .then(function (txt) { return new Response(b64bytes(txt.join("")), { status: 200, headers: { "Content-Type": name.slice(-4) === ".zip" ? "application/zip" : "application/octet-stream" } }); }); }
         return real(input, init); }; }); }
+  // ---------- R engine (webR: R compiled to WebAssembly, runs in the browser like Pyodide) ----------
+  var RBASE = window.R_BASE || (CDN ? "https://webr.r-wasm.org/v0.6.1/" : new URL("r/", location.href).href);
+  var rw = null, rLoading = null, rStale = true, rq = Promise.resolve();
+  function langOf() { return active && active.lang === "r" ? "r" : "py"; }
+  function startR() {
+    if (rw) return Promise.resolve(rw);
+    if (rLoading) return rLoading;
+    status("Loading R… (first time can take 10–40 s)", "busy");
+    rLoading = import(RBASE + "webr.mjs").then(function (m) { var w = new m.WebR({ baseUrl: RBASE, interactive: false }); return w.init().then(function () { return w; }); })
+      .then(function (w) { rw = w; return loadRData(); })
+      .then(function () { if (langOf() === "r") { status("R ready · df loaded", "ok"); $("py-start").hidden = true; } return rw; })
+      .catch(function (e) { rLoading = null; if (langOf() === "r") status("R could not start: " + (e && e.message || e), "bad"); throw e; });
+    return rLoading;
+  }
+  function loadRData() {
+    if (!rw) return Promise.resolve();
+    rw.FS.writeFile("/home/web_user/data.csv", new TextEncoder().encode(SITE.csv()));
+    return rw.evalRVoid('df <- read.csv("/home/web_user/data.csv", stringsAsFactors = FALSE, check.names = FALSE)').then(function () {
+      rStale = false; if (langOf() === "r") $("pymsg").textContent = "df = " + SITE.info().name + " (R data.frame)"; });
+  }
+  function bmp64(b) { var c = document.createElement("canvas"); c.width = b.width; c.height = b.height; c.getContext("2d").drawImage(b, 0, 0); return c.toDataURL("image/png").split(",")[1]; }
+  function runR(code) {
+    return startR().then(function () { var p = rq.then(function () {
+      return (rStale ? loadRData() : Promise.resolve()).then(function () { return new rw.Shelter(); }).then(function (sh) {
+        return sh.captureR(code, { withAutoprint: true, captureStreams: true, captureConditions: false, captureGraphics: { width: 900, height: 520 } })
+          .then(function (cap) { var out = [], txt = "";
+            cap.output.forEach(function (o) { if (o.type === "stdout" || o.type === "stderr") txt += o.data + "\n"; });
+            if (txt) out.push({ t: "text", v: txt.slice(-20000) });
+            (cap.images || []).forEach(function (b) { out.push({ t: "img", v: bmp64(b) }); });
+            return out; }, function (e) { return [{ t: "err", v: String(e && e.message || e).slice(0, 6000) }]; })
+          .then(function (out) { sh.purge(); return out; }); }); });
+      rq = p.catch(function () {}); return p; });
+  }
   var py = null, pyLoading = null, queue = Promise.resolve(), cells = [], tabs = [], active = null, tabSeq = 1, nextId = 1, dataStale = true;
 
   // ---------- Python engine ----------
@@ -72,7 +105,7 @@
     pyLoading = installShim().then(function () { return loadScript(BASE + "pyodide.js"); }).then(function () { step("Starting Python (engine)…"); return window.loadPyodide({ indexURL: BASE, stdout: function () {}, stderr: function (t) { $("pymsg").textContent = String(t).slice(0, 200); } }); })
       .then(function (p) { status("Loading pandas, NumPy, matplotlib…", "busy"); return p.loadPackage(["numpy", "pandas", "matplotlib"]).then(function () { return p; }); })
       .then(function (p) { return p.runPythonAsync(RUNNER).then(function () { py = p; return loadData(); }); })
-      .then(function () { clearTimeout(guard); status("Python ready · df loaded", "ok"); $("py-start").hidden = true; $("py-runall").disabled = false; return py; })
+      .then(function () { clearTimeout(guard); if (langOf() === "py") { status("Python ready · df loaded", "ok"); $("py-start").hidden = true; } $("py-runall").disabled = false; return py; })
       .catch(function (e) { clearTimeout(guard); pyLoading = null; $("py-start").disabled = false; status("Python could not start: " + (e && e.message || e), "bad"); throw e; });
     return pyLoading;
   }
@@ -83,10 +116,11 @@
       dataStale = false; var s = shape.toJs ? shape.toJs() : shape; if (shape.destroy) shape.destroy();
       $("pymsg").textContent = "df = " + SITE.info().name + " (" + s[0] + " rows × " + s[1] + " columns)"; });
   }
-  SITE.onData(function () { dataStale = true; if (py) enqueue(function () { return loadData().then(function () { status("Python ready · df reloaded", "ok"); }); }); });
+  SITE.onData(function () { rStale = true; dataStale = true; if (py) enqueue(function () { return loadData().then(function () { if (langOf() === "py") status("Python ready · df reloaded", "ok"); }); }); if (rw) rq = rq.then(function () { return loadRData(); }).catch(function () {}); });
 
   function enqueue(fn) { var p = queue.then(fn, fn); queue = p.catch(function () {}); return p; }
   function runCode(code) {
+    if (langOf() === "r") return runR(code);
     return startPython().then(function () { return enqueue(function () {
       return (dataStale ? loadData() : Promise.resolve())
         .then(function () { return py.loadPackagesFromImports(code).catch(function () {}); })
@@ -96,27 +130,38 @@
   // ---------- keep the notebook tabs in this browser (like Google Sheets: a refresh keeps the work) ----------
   var LKEY = "dsa-lab-notebook-v1", saveT = null;
   function persist() { clearTimeout(saveT); saveT = setTimeout(function () {
-    var o = { tabs: tabs.map(function (x) { return { name: x.name, cells: x.cells.map(function (c) { return { code: c.code, out: c.out, n: c.n }; }) }; }), active: tabs.indexOf(active) };
+    var o = { tabs: tabs.map(function (x) { return { name: x.name, lang: x.lang || "py", cells: x.cells.map(function (c) { return { code: c.code, out: c.out, n: c.n }; }) }; }), active: tabs.indexOf(active) };
     try { localStorage.setItem(LKEY, JSON.stringify(o)); }
     catch (e) { try { o.tabs.forEach(function (x) { x.cells.forEach(function (c) { c.out = []; }); }); localStorage.setItem(LKEY, JSON.stringify(o)); } catch (e2) { /* storage full or off */ } } }, 400); }
   function restore() {
     var o = null; try { o = JSON.parse(localStorage.getItem(LKEY) || "null"); } catch (e) { o = null; }
     if (!o || !o.tabs || !o.tabs.length) return false;
-    o.tabs.forEach(function (x) { var tb = { id: tabSeq++, name: x.name, cells: (x.cells || []).map(function (c) { return { id: nextId++, code: c.code || "", out: c.out || [], n: c.n || null }; }) }; if (!tb.cells.length) tb.cells.push({ id: nextId++, code: "", out: [], n: null }); tabs.push(tb); });
+    o.tabs.forEach(function (x) { var tb = { id: tabSeq++, name: x.name, lang: x.lang === "r" ? "r" : "py", cells: (x.cells || []).map(function (c) { return { id: nextId++, code: c.code || "", out: c.out || [], n: c.n || null }; }) }; if (!tb.cells.length) tb.cells.push({ id: nextId++, code: "", out: [], n: null }); tabs.push(tb); });
     switchTab(tabs[Math.min(Math.max(0, o.active || 0), tabs.length - 1)]); return true;
   }
 
   // ---------- notebook UI ----------
-  function newTab(name, codes) { var t = { id: tabSeq++, name: name || "Notebook " + tabSeq, cells: [] }; tabs.push(t); switchTab(t);
+  function newTab(name, codes, lang) { var t = { id: tabSeq++, name: name || "Notebook " + tabSeq, lang: lang === "r" ? "r" : "py", cells: [] }; tabs.push(t); switchTab(t);
     (codes && codes.length ? codes : [""]).forEach(function (c) { addCell(c); }); drawTabs(); return t; }
-  function switchTab(t) { active = t; cells = t.cells; drawTabs(); drawCells(); }
+  function switchTab(t) { active = t; cells = t.cells; drawTabs(); drawCells(); showLang(); }
+  // v2 Lab: each tab is Python or R; the switch changes the active tab's language (its cells stay)
+  function showLang() {
+    var r = langOf() === "r", a = $("lang-py"), b = $("lang-r");
+    if (a) { a.setAttribute("aria-pressed", r ? "false" : "true"); b.setAttribute("aria-pressed", r ? "true" : "false"); }
+    var ready = r ? !!rw : !!py; $("py-start").hidden = ready; $("py-start").disabled = false; $("py-start").textContent = r ? "Start R ▶" : "Start Python ▶";
+    $("py-runall").disabled = false; $("py-dl").textContent = r ? "Download .R ↓" : "Download .ipynb ↓";
+    status(r ? (rw ? "R ready · df loaded" : "R not started") : (py ? "Python ready · df loaded" : "Python not started"), (r ? rw : py) ? "ok" : "");
+    var k = document.querySelector("#lab .kick"); if (k) k.textContent = r ? "R + CLAUDE IN CHROME" : "PYTHON + CLAUDE IN CHROME";
+    document.querySelectorAll("#cellsbox .lct").forEach(function (t) { t.setAttribute("aria-label", (r ? "R" : "Python") + " code"); });
+  }
+  function setLang(l) { if (!active) return; active.lang = l; persist(); drawTabs(); showLang(); if (l === "r") startR().catch(function () {}); else startPython().catch(function () {}); }
   function closeTab(t) { var i = tabs.indexOf(t); if (i < 0) return; tabs.splice(i, 1); if (!tabs.length) { newTab("Notebook 1", ["# df holds the data from the Data workspace\ndf.head()"]); return; } if (active === t) switchTab(tabs[Math.max(0, i - 1)]); else drawTabs(); }
   function drawTabs() { persist(); var bar = $("labtabs"); if (!bar) return; bar.textContent = "";
     tabs.forEach(function (t) { var w = el("div", { class: "ltb" + (t === active ? " on" : ""), role: "tab", "aria-selected": t === active ? "true" : "false" });
-      var b = el("button", { type: "button", class: "ltn", title: t.name }, t.name); b.addEventListener("click", function () { switchTab(t); });
+      var b = el("button", { type: "button", class: "ltn", title: t.name + (t.lang === "r" ? " · R" : " · Python") }, (t.lang === "r" ? "Ⓡ " : "🐍 ") + t.name); b.addEventListener("click", function () { switchTab(t); });
       var x = el("button", { type: "button", class: "ltx", "aria-label": "Close tab " + t.name }, "×"); x.addEventListener("click", function () { closeTab(t); });
       w.appendChild(b); w.appendChild(x); bar.appendChild(w); });
-    var add = el("button", { type: "button", class: "ltadd", "aria-label": "New tab" }, "+ New tab"); add.addEventListener("click", function () { newTab("Notebook " + tabSeq, [""]); }); bar.appendChild(add); }
+    var add = el("button", { type: "button", class: "ltadd", "aria-label": "New tab" }, "+ New tab"); add.addEventListener("click", function () { newTab("Notebook " + tabSeq, [""], langOf()); }); bar.appendChild(add); }
   function cellById(id) { for (var i = 0; i < cells.length; i++) if (cells[i].id === id) return i; return -1; }
   function addCell(code, at) {
     var c = { id: nextId++, code: code || "", out: [], n: null };
@@ -159,10 +204,22 @@
   function focusCell(c) { var n = document.querySelector("[data-cell='" + c.id + "'] textarea"); if (n) n.focus(); }
   function summary(out) { return out.map(function (x) { return x.t === "img" ? "[figure displayed]" : x.t === "html" ? x.plain : x.t === "err" ? "ERROR:\n" + x.v : x.v; }).join("\n").slice(0, 4000) || "(no output)"; }
 
-  $("py-start").addEventListener("click", function () { startPython().catch(function () {}); });
+  $("py-start").addEventListener("click", function () { (langOf() === "r" ? startR() : startPython()).catch(function () {}); });
+  if ($("lang-py")) { $("lang-py").addEventListener("click", function () { setLang("py"); }); $("lang-r").addEventListener("click", function () { setLang("r"); }); }
   $("py-add").addEventListener("click", function () { focusCell(addCell("")); });
   $("py-runall").addEventListener("click", function () { cells.reduce(function (p, c) { return p.then(function () { return runCell(c); }); }, Promise.resolve()); });
   $("py-dl").addEventListener("click", function () {
+    if (langOf() === "r") { // an R tab: one .R script (cells separated by '# %%'), df read from the CSV
+      var rs = "# Lab · " + SITE.info().name + "\n# Put the CSV next to this script (RStudio / Posit Cloud / Colab R runtime), then run.\ndf <- read.csv(\"" + SITE.info().name.replace(/["\\]/g, "_") + "\", stringsAsFactors = FALSE)\n\n" +
+        cells.map(function (c, k) { return "# %% cell " + (k + 1) + "\n" + c.code; }).join("\n\n") + "\n";
+      var rn = "Lab_" + SITE.nbName() + ".R";
+      (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(function (d) {
+        var blob = new Blob([rs], { type: "text/plain" });
+        if (!d) { var u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = rn; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); $("pymsg").textContent = "Downloaded " + rn + "."; return; }
+        return d.save({ filename: rn, data: blob }).then(function () { $("pymsg").textContent = "Saved " + rn + "."; });
+      }).catch(function (e) { $("pymsg").textContent = e && e.code === "declined" ? "Download cancelled." : "Download failed."; });
+      return;
+    }
     var nb = { nbformat: 4, nbformat_minor: 5, metadata: { kernelspec: { name: "python3", display_name: "Python 3" } },
       cells: [{ cell_type: "markdown", id: "m0", metadata: {}, source: ["# Lab · " + SITE.info().name + "\n", "Upload the CSV to Colab or load it from your Drive, then run the cells."] },
         { cell_type: "code", id: "c0", metadata: {}, execution_count: null, outputs: [], source: ["import pandas as pd\n", "df = pd.read_csv(\"" + SITE.info().name.replace(/["\\]/g, "_") + "\")  # change the path if needed"] }]
@@ -180,13 +237,14 @@
   var RULES = [
     "You are the teaching assistant inside the Data Science Academy website (Statistics and Machine Learning class).",
     "The page has: (1) a Data workspace with descriptive analytics (numerical metrics, categorical frequencies), (2) a Data quality part (missing values, outliers), (3) this Lab: a Python notebook running in the browser with Pyodide.",
+    "Each Lab tab is Python or R (the context says which tab is active). In an R tab write R (webR: base R with stats and graphics; df is a data.frame; no CRAN installs), in a Python tab write Python.",
     "In the Lab, a pandas DataFrame named df already holds the current data. Available libraries: pandas, numpy, scipy, statsmodels, scikit-learn, xgboost, matplotlib. NOT available: seaborn, tensorflow, pytorch, pip installs, internet access. For deep learning, tell the user to use the site's Open in Colab button.",
     "Use your tools: write code into notebook cells and run them (add_cell / edit_cell / run_cell), read the output, fix errors yourself, then explain the result briefly. Prefer one focused cell per step. Use plt for charts. Never reload df from a file path other than what the tools say.",
     "When the user asks for descriptive statistics, frequencies or data-quality views on the site itself, use the site_* tools.",
     "Answer in the user's language (English or Azerbaijani). Keep answers short and concrete; name the cell numbers you created. Plain text, no markdown headings."
   ].join("\n");
   function ctx() { var I = SITE.info(); return "Current data: " + I.name + (I.sample ? " (HR sample)" : " (uploaded)") + ", " + I.rows + " rows. Columns: " + I.columns.join(", ").slice(0, 6000) +
-    "\nSite state: " + JSON.stringify(I.site) + "\nLab tabs: " + tabs.map(function (t) { return (t === active ? "*" : "") + t.name; }).join(", ") + " (* = active; cell tools act on the active tab)\nNotebook: " + (cells.length ? cells.map(function (c, k) { return "cell " + (k + 1) + (c.n ? " (ran)" : " (not run)") + ": " + c.code.slice(0, 300).replace(/\n/g, "⏎"); }).join(" | ").slice(0, 6000) : "empty") +
+    "\nSite state: " + JSON.stringify(I.site) + "\nLab tabs: " + tabs.map(function (t) { return (t === active ? "*" : "") + t.name; }).join(", ") + " (* = active; cell tools act on the active tab; active tab language: " + (langOf() === "r" ? "R" : "Python") + ")\nNotebook: " + (cells.length ? cells.map(function (c, k) { return "cell " + (k + 1) + (c.n ? " (ran)" : " (not run)") + ": " + c.code.slice(0, 300).replace(/\n/g, "⏎"); }).join(" | ").slice(0, 6000) : "empty") +
     "\nPython: " + (py ? "ready" : "not started yet (it starts automatically when you run a cell)"); }
   function idx(n) { var i = Math.round(Number(n)) - 1; if (!(i >= 0 && i < cells.length)) throw new Error("There is no cell " + n + ". The notebook has " + cells.length + " cells."); return i; }
   function note(t) { var n = $("aistat"); if (n) n.textContent = t; }
@@ -252,5 +310,5 @@
   window.addEventListener("hashchange", labMode); labMode();
   $("labback").addEventListener("click", closeLab);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && labOn && !e.target.closest("textarea")) closeLab(); });
-  window.HRLab = { open: function () { openLab(); }, close: function () { closeLab(); }, addTab: function (name, codes) { var t = newTab(name, codes); openLab(); startPython().catch(function () {}); return t; }, run: function (code) { return runCode(code); }, put: function (path, text) { return startPython().then(function () { return enqueue(function () { py.FS.writeFile(path, text); }); }); }, cells: function () { return cells; }, tools: TOOLS, ctx: ctx };
+  window.HRLab = { open: function () { openLab(); }, close: function () { closeLab(); }, addTab: function (name, codes, lang) { var t = newTab(name, codes, lang); openLab(); (lang === "r" ? startR() : startPython()).catch(function () {}); return t; }, run: function (code) { return runCode(code); }, put: function (path, text) { return startPython().then(function () { return enqueue(function () { py.FS.writeFile(path, text); }); }); }, cells: function () { return cells; }, tools: TOOLS, ctx: ctx };
 })();
