@@ -49,7 +49,8 @@
       catch (e) { if (msgEl) msgEl.textContent = 'Could not open the sample here.'; }
     }).catch(function (e) { if (msgEl) msgEl.textContent = e.message; });
   }
-  function sampleRow(kind) { return '<div class="c4-samp"><span>SAMPLE DATA</span>' + SAMP[kind].map(function (k) { return '<button type="button" class="c4-sb" data-sample="' + k + '"><b>' + SNAME[k] + '</b><small>' + SDESC[k] + '</small></button>'; }).join('') + '<p class="muted ml-hint c4-smsg" role="status"></p>' + curData() + '</div>'; }
+  // Session 4 sample data sets moved to Learning (Sessiya 4 materials): students download them there and upload here
+  function sampleRow(kind) { return '<div class="c4-samp">' + curData() + '</div>'; }
   function curData() {
     var T = site() && site().table(); if (!T || !T.rows || !T.rows.length) return '';
     return '<div class="c4-cur"><button type="button" class="btn ghostb" data-c4="open">Open data ↗</button></div>'; }
