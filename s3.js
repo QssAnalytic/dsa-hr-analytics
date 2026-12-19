@@ -406,6 +406,9 @@
   // ---------- Session 4: hyperparameter tuning (by hand · Grid Search · Randomized Search) ----------
   // what each option does, shown next to it on the Session 4 page
   var PDESC = {
+    varSmoothing: 'small amount added to every variance (number features) · bigger = smoother, safer',
+    lapAlpha: 'Laplace smoothing for category features · stops unseen values getting probability 0',
+    fitPrior: 'True = class shares learned from the data · False = all classes equally likely at the start',
     maxDepth: 'how many questions in a row a tree may ask · deeper = more detail, more overfitting',
     minLeaf: 'smallest group a leaf may hold · bigger = smoother model, less overfitting',
     nTrees: 'how many trees are combined · more = more stable, slower',
@@ -428,6 +431,7 @@
   };
   // values Grid Search tries; Randomized Search draws from the range [smallest, largest] of the same list
   var SPACE = {
+    nb: { varSmoothing: '1e-9, 1e-6, 1e-3, 0.1', lapAlpha: '0.1, 0.5, 1, 2', fitPrior: 'True, False' },
     tree: { maxDepth: '3, 5, 8, 12', minLeaf: '1, 5, 20, 50' },
     chaid: { maxDepth: '2, 3, 5, 8', alphaSplit: '0.01, 0.05, 0.1', alphaMerge: '0.01, 0.05, 0.1' },
     logit: { C: '0.01, 0.1, 1, 10, 100' },
@@ -441,7 +445,7 @@
     knn: { k: '3, 5, 7, 11, 15, 25', weights: 'uniform, distance' },
     svm: { C: '0.01, 0.1, 1, 10', epochs: '20, 40' }
   };
-  var TUNE_ON = { tree: ['maxDepth', 'minLeaf'], chaid: ['maxDepth', 'alphaSplit'], logit: ['C'], rf: ['maxDepth', 'minLeaf'], gb: ['lr', 'maxDepth'], xgb: ['lr', 'maxDepth'], lgbm: ['lr', 'maxLeaves'], cat: ['lr', 'maxDepth'], mlp: ['hidden', 'lr'], ada: ['nTrees', 'lr'], knn: ['k', 'weights'], svm: ['C'] };
+  var TUNE_ON = { nb: ['varSmoothing', 'fitPrior'], tree: ['maxDepth', 'minLeaf'], chaid: ['maxDepth', 'alphaSplit'], logit: ['C'], rf: ['maxDepth', 'minLeaf'], gb: ['lr', 'maxDepth'], xgb: ['lr', 'maxDepth'], lgbm: ['lr', 'maxLeaves'], cat: ['lr', 'maxDepth'], mlp: ['hidden', 'lr'], ada: ['nTrees', 'lr'], knn: ['k', 'weights'], svm: ['C'] };
   var LOGP = { C: 1, lr: 1, alpha: 1, l2: 1, alphaSplit: 1, alphaMerge: 1 };
   var TMET = { reg: [['RMSE', 'RMSE', false], ['MAE', 'MAE', false], ['R2', 'R²', true]], cls: [['AUC', 'AUC', true], ['Accuracy', 'Accuracy', true], ['F1', 'F1 score', true], ['Recall', 'Recall', true]] };
   function tuneState(id) {
@@ -490,6 +494,7 @@
     maxLeaves: [2, 4, 8, 15, 16, 31, 32, 63, 64, 127, 255], C: [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 2, 5, 10, 50, 100, 500, 1000],
     k: 'k', epochs: [5, 10, 20, 30, 40, 50, 60, 80, 100, 120, 150, 200, 300, 500], hidden: [2, 4, 8, 16, 32, 64, 128, 256],
     l2: [0, 0.00001, 0.0001, 0.001, 0.01, 0.1], alphaSplit: [0.001, 0.005, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5],
+    varSmoothing: [1e-12, 1e-11, 1e-10, 1e-9, 1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 0.1], lapAlpha: [0, 0.01, 0.1, 0.5, 1, 2, 5, 10],
     alphaMerge: [0.001, 0.005, 0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.5], alpha: [0.0001, 0.001, 0.01, 0.1, 0.5, 1, 5, 10, 50, 100, 1000]
   };
   function optList(q) {
@@ -516,7 +521,7 @@
   }
   // search / check settings are not hyperparameters of the model: plain labelled fields, no number, no row
   function tfRowS(no, name, code, desc, use, ctrl) { return '<div class="tf-si"><p>' + esc(name) + (code ? ' <code>' + esc(code) + '</code>' : '') + '</p>' + ctrl + '</div>'; }
-  var SKN = { maxDepth: 'max_depth', minLeaf: 'min_samples_leaf', nTrees: 'n_estimators', maxFeatures: 'max_features', lr: 'learning_rate', subsample: 'subsample', colsample: 'colsample_bytree', lambda: 'lambda', gamma: 'gamma', maxLeaves: 'num_leaves', C: 'C', k: 'n_neighbors', weights: 'weights', epochs: 'max_iter', hidden: 'hidden_layer_sizes', l2: 'alpha (L2)', alphaSplit: 'alpha split', alphaMerge: 'alpha merge', alpha: 'alpha' };
+  var SKN = { varSmoothing: 'var_smoothing', lapAlpha: 'alpha', fitPrior: 'fit_prior', maxDepth: 'max_depth', minLeaf: 'min_samples_leaf', nTrees: 'n_estimators', maxFeatures: 'max_features', lr: 'learning_rate', subsample: 'subsample', colsample: 'colsample_bytree', lambda: 'lambda', gamma: 'gamma', maxLeaves: 'num_leaves', C: 'C', k: 'n_neighbors', weights: 'weights', epochs: 'max_iter', hidden: 'hidden_layer_sizes', l2: 'alpha (L2)', alphaSplit: 'alpha split', alphaMerge: 'alpha merge', alpha: 'alpha' };
   function tmode() { return S.tmode || 'hand'; }
   function tuneUI(id) {
     var a = ML.algo(id), m = tmode(), t = tuneState(id), v = S.prm[id] || (S.prm[id] = ML.defaults(id)), L = tmet();

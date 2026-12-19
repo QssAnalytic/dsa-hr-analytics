@@ -387,7 +387,8 @@
   function chaidPredict(T, i) { var nd = T.nodes[0]; while (!nd.leaf) { var k = nd.map[nd.pr.code(i)]; if (k == null) return nd.v; nd = T.nodes[nd.kids[k]]; } return nd.v; }
 
   // ---------- naive Bayes (Gaussian for numerical, categorical counts with Laplace smoothing) ----------
-  function nbFit(P, idx) {
+  function nbFit(P, idx, prm) {
+    prm = prm || {}; var vs = prm.varSmoothing == null ? 1e-9 : +prm.varSmoothing, al = prm.lapAlpha == null ? 1 : +prm.lapAlpha, fp = prm.fitPrior !== 'False';
     var K = P.classes.length, prior = new Float64Array(K), y = P.y;
     idx.forEach(function (i) { prior[y[i]]++; });
     var parts = P.raw.map(function (r) {
@@ -397,14 +398,14 @@
         for (var k = 0; k < K; k++) mu[k] /= c[k] || 1;
         idx.forEach(function (i) { var v = isNaN(r.vals[i]) ? r.med : r.vals[i], d = v - mu[y[i]]; s2[y[i]] += d * d; });
         var all = 0; for (k = 0; k < K; k++) { s2[k] = s2[k] / Math.max(1, c[k]); all = Math.max(all, s2[k]); }
-        for (k = 0; k < K; k++) s2[k] += 1e-9 * all + 1e-9;
+        for (k = 0; k < K; k++) s2[k] += vs * all + 1e-12;
         return function (i, k) { var v = isNaN(r.vals[i]) ? r.med : r.vals[i]; return -0.5 * Math.log(2 * Math.PI * s2[k]) - (v - mu[k]) * (v - mu[k]) / (2 * s2[k]); };
       }
       var cnt = {}, ck = new Float64Array(K), L = r.levels.length + 1;
       idx.forEach(function (i) { var key = r.vals[i] + '|' + y[i]; cnt[key] = (cnt[key] || 0) + 1; ck[y[i]]++; });
-      return function (i, k) { return Math.log(((cnt[r.vals[i] + '|' + k] || 0) + 1) / (ck[k] + L)); };
+      return function (i, k) { return Math.log(((cnt[r.vals[i] + '|' + k] || 0) + al + 1e-10) / (ck[k] + al * L + 1e-10)); };
     });
-    var lp = Array.from(prior, function (v) { return Math.log((v + 1) / (idx.length + K)); });
+    var lp = Array.from(prior, function (v) { return fp ? Math.log((v + 1) / (idx.length + K)) : Math.log(1 / K); });
     return function (i) { var s = lp.map(function (v, k) { var t = v; parts.forEach(function (f) { t += f(i, k); }); return t; }); var mx = Math.max.apply(null, s), e = s.map(function (v) { return Math.exp(v - mx); }), z = e.reduce(function (a, b) { return a + b; }, 0); return e.map(function (v) { return v / z; }); };
   }
 
@@ -439,7 +440,7 @@
     { id: 'mlp', name: 'Neural Network (MLP)', short: 'NN', for: 'reg', desc: 'one hidden layer of neurons (ReLU) · trained with Adam', params: [{ k: 'hidden', label: 'Neurons in the hidden layer', def: 32, min: 2, max: 256, step: 1 }, { k: 'epochs', label: 'Training passes (epochs)', def: 100, min: 5, max: 500, step: 5 }, { k: 'lr', label: 'Learning rate', def: 0.003, min: 0.0001, max: 0.1, step: 0.0005 }, { k: 'l2', label: 'L2 penalty', def: 0.0001, min: 0, max: 0.1, step: 0.0001 }] },
     { id: 'ada', name: 'AdaBoost', short: 'Ada', for: 'cls', desc: 'weak trees, misclassified rows get more weight', params: [{ k: 'nTrees', label: 'Number of trees', def: 50, min: 5, max: 500, step: 5 }, { k: 'lr', label: 'Learning rate', def: 1, min: 0.01, max: 2, step: 0.05 }, { k: 'maxDepth', label: 'Tree depth', def: 1, min: 1, max: 5, step: 1 }] },
     { id: 'knn', name: 'K-Nearest Neighbors', short: 'KNN', for: 'both', desc: 'the k most similar rows decide', params: [{ k: 'k', label: 'k (neighbours)', def: 7, min: 1, max: 100, step: 1 }, { k: 'weights', label: 'Weights', def: 'uniform', opts: ['uniform', 'distance'] }] },
-    { id: 'nb', name: 'Naive Bayes', short: 'NB', for: 'cls', desc: 'Bayes rule, features assumed independent', params: [] },
+    { id: 'nb', name: 'Naive Bayes', short: 'NB', for: 'cls', desc: 'Bayes rule, features assumed independent', params: [{ k: 'varSmoothing', label: 'Var smoothing', def: 1e-9, min: 1e-12, max: 1, step: 1e-9 }, { k: 'lapAlpha', label: 'Alpha (Laplace smoothing)', def: 1, min: 0, max: 100, step: 0.1 }, { k: 'fitPrior', label: 'Fit prior', def: 'True', opts: ['True', 'False'] }] },
     { id: 'svm', name: 'Support Vector Machine (linear)', short: 'SVM', for: 'both', desc: 'widest margin between the classes · regression (SVR): ε-tube around the line', params: [{ k: 'C', label: 'C (1 / penalty)', def: 1, min: 0.001, max: 1000, step: 0.1 }, { k: 'epochs', label: 'Training passes', def: 40, min: 5, max: 200, step: 5 }] }
   ];
   function algosFor(task) { var t = task === 'reg' ? 'reg' : 'cls'; return ALGOS.filter(function (a) { return a.for === t || a.for === 'both'; }); }
@@ -482,7 +483,7 @@
           var z = raw.reduce(function (a, b) { return a + b; }, 0) || 1; return raw.map(function (v) { return v / z; });
         } };
       }
-      if (id === 'nb') { var f = nbFit(P, idx); return { score: f, imp: null }; }
+      if (id === 'nb') { var f = nbFit(P, idx, prm); return { score: f, imp: null }; }
       if (id === 'chaid') { var T = chaidFit(P, idx, prm); return { score: function (i) { return chaidPredict(T, i); }, imp: T.imp, tree: T, kind: 'chaid' }; }
     }
     if (id === 'knn') { var kf = knnFit(P, idx, Math.max(1, Math.min(+prm.k, n - 1)), prm.weights === 'distance'); return { score: kf, imp: null }; }
