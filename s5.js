@@ -39,7 +39,7 @@
     var msg = $('x5s3msg'); msg.textContent = 'Opening ' + d.name + '…';
     fetch('s5data/' + d.file, { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
       .then(function (t) { openTable(d.file, t); msg.textContent = d.name + ' is open · source: ' + d.src + '.'; $('x5econbox').hidden = true; if (then) later(then); })
-      .catch(function () { msg.textContent = 'Could not open ' + d.file + '. It is also in Learning · Sessiya 5 materials.'; });
+      .catch(function () { msg.textContent = 'Could not open ' + d.file + '. Reload the page and try again.'; });
   }
   function renderEcon() {
     $('x5econbox').innerHTML = '<p class="dpk">ECONOMY DATA SETS · PUBLIC DATA</p><div class="s5-cards">' + ECON.map(function (d) {
