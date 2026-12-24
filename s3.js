@@ -752,6 +752,7 @@
   var MBX = ['mbh1', 'appanel', 'mbh2', 'mbh3', 'allpanel', 'mbh4'];
   if (cfg.s4) MBX = ['mbh2', 'mbh4']; // Session 4 starts at tuning: no Prepare data, no Compare all models
   function openTool(id) {
+    if (cfg.onOpen) cfg.onOpen(id);
     Object.keys(TOOLS).forEach(function (k) { var on = k === id && $(TOOLS[k][0]).hidden; $(k).setAttribute('aria-expanded', on ? 'true' : 'false'); $(TOOLS[k][0]).hidden = !on; if (!on) $(TOOLS[k][1]).hidden = true; });
     var any = !$(TOOLS[id][0]).hidden; $('s3setup').hidden = !any || !!NOSETUP[id];
     var ap = document.getElementById('appanel'), h1 = $('mbh1'); if (ap && h1 && h1.nextElementSibling !== ap) h1.parentNode.insertBefore(ap, h1.nextSibling);
@@ -838,11 +839,14 @@
     function place() { if (!bar || !slot3) return; if (!sess.hidden) slot3.appendChild(bar); else if (bar.parentNode === slot3 && slot2) slot2.insertBefore(bar, cip); }
     new MutationObserver(place).observe(sess, { attributes: true, attributeFilter: ['hidden'] }); place();
   }
-  if (cfg.s4) window.HRDeploy = { list: function () { return DEP.slice(); }, built: function () { return BUILT.slice(); }, add: function (B) { addDeploy(B); }, remove: function (B) { var i = DEP.indexOf(B); if (i >= 0) DEP.splice(i, 1); depCbs.forEach(function (f) { try { f(); } catch (e) {} }); },
+  if (cfg.s4) window[cfg.s5 ? 'HRDeploy5' : 'HRDeploy'] = { list: function () { return DEP.slice(); }, built: function () { return BUILT.slice(); }, add: function (B) { addDeploy(B); }, remove: function (B) { var i = DEP.indexOf(B); if (i >= 0) DEP.splice(i, 1); depCbs.forEach(function (f) { try { f(); } catch (e) {} }); },
     onChange: function (f) { depCbs.push(f); }, predict: predictNew, open: function () { openTool('dpbtn'); }, metrics: mainMetric };
   function openEval() { if ($('evpanel').hidden) openTool('evbtn'); else renderEval(); setTimeout(function () { $('evpanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 40); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+  return { close: function () { Object.keys(TOOLS).forEach(function (k) { if ($(k) && $(k).getAttribute('aria-expanded') === 'true') openTool(k); }); }, open: function (k) { if ($(k) && $(k).getAttribute('aria-expanded') !== 'true') openTool(k); }, built: function () { return BUILT.slice(); } };
   }
   page({ pre: '', sess: 'sess3' });
   if (document.getElementById('sess4')) page({ pre: 'x4', sess: 'sess4', s4: true });
+  // Session 5: the same model tools for the CRISP-DM project (Modeling, Evaluation) and Deployment (dep4.js, prefix x5)
+  if (document.getElementById('x5mbbtn')) window.HRPage5 = page({ pre: 'x5', sess: 'sess5', s4: true, s5: true, onOpen: function (id) { if (window.HRS5) HRS5.closeOwn(id); } });
 })();

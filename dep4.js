@@ -6,13 +6,14 @@
    with INSERT and score. The model is the same one that was built: new rows are prepared with the Training settings. */
 (function () {
   'use strict';
+  function DEP(P, SESS, API) {
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function f2(x, d) { if (x == null || isNaN(x)) return '–'; d = d == null ? 3 : d; return Math.abs(x) >= 1000 ? x.toLocaleString('en-US', { maximumFractionDigits: 1 }) : (+x).toFixed(d); }
   function miss(v) { return v == null || String(v).trim() === '' || /^(nan|null|na|n\/a)$/i.test(String(v).trim()); }
   function num(v) { if (miss(v)) return NaN; var n = Number(String(v).trim()); return isFinite(n) ? n : NaN; }
   function later(f) { setTimeout(f, 30); }
-  function api() { return window.HRDeploy; }
+  function api() { return window[API]; }
   var D = { sel: null, mode: null, SQL: null, db: null, dbFor: null, last: null };
 
   function download(name, data, type) {
@@ -56,7 +57,7 @@
       '<div class="dp-b"><button type="button" class="btn' + (on ? '' : ' ghostb') + '" data-dsel="' + i + '">' + (on ? '✓ Selected' : 'Select') + '</button><button type="button" class="lnk" data-drem="' + i + '">Remove</button></div></div>';
   }
   function render() {
-    var box = $('x4dpwork'); if (!box || !api()) return;
+    var box = $(P + 'dpwork'); if (!box || !api()) return;
     var L = api().list(), all = api().built().filter(function (B) { return L.indexOf(B) < 0; });
     if (D.sel && L.indexOf(D.sel) < 0) { D.sel = null; D.mode = null; }
     if (!D.sel && L.length) D.sel = L[L.length - 1];
@@ -70,9 +71,9 @@
           .map(function (c) { return '<button type="button" data-dch="' + c[0] + '" class="' + (D.mode === c[0] ? 'on' : '') + '"><b>' + c[1] + '</b><span>' + c[2] + '</span></button>'; }).join('') + '</div>';
     }
     box.innerHTML = h;
-    var n = $('x4dpcount'); if (n) { n.textContent = L.length; n.hidden = !L.length; }
+    var n = $(P + 'dpcount'); if (n) { n.textContent = L.length; n.hidden = !L.length; }
   }
-  function out(h) { var o = $('x4dpout'); o.innerHTML = h; o.hidden = false; setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); }
+  function out(h) { var o = $(P + 'dpout'); o.innerHTML = h; o.hidden = false; setTimeout(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30); }
   function head(B, title, sub) { return '<div class="dl"><div class="dl-hd"><div><p class="dl-ey">Deployment · ' + esc(title) + '<i></i></p><h3>' + esc(B.name) + '</h3><p class="dl-sub">' + sub + '</p></div></div>'; }
 
   // ---------- Excel / CSV ----------
@@ -81,18 +82,18 @@
     var h = head(B, kind === 'excel' ? 'Excel' : 'CSV', 'Target <b>' + esc(B.target) + '</b> · ' + A.rows.length.toLocaleString('en-US') + ' rows · ' + A.head.length + ' columns (the data + $partition + ' + pc.join(', ') + ')');
     h += '<section class="dl-p dl-pi"><p class="dl-pt">1 · Predictions for every row of the data</p><div class="citw"><table class="citbl"><thead><tr><th>' + esc(idc) + '</th><th>' + esc(B.target) + ' (actual)</th><th>$partition</th>' + pc.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       show.map(function (r) { var o = r.slice(-pc.length - 1); return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[jt]) + '</td><td>' + esc(o[0]) + '</td>' + o.slice(1).map(function (v) { return '<td><b>' + esc(v) + '</b></td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' +
-      '<div class="dup-act"><button type="button" class="btn" data-ddl="' + kind + '">⬇ Download ' + (kind === 'excel' ? 'Excel (.xlsx)' : 'CSV') + ' · ' + A.rows.length.toLocaleString('en-US') + ' rows</button></div><p class="muted ml-hint" id="x4dpdmsg" role="status"></p></section>';
+      '<div class="dup-act"><button type="button" class="btn" data-ddl="' + kind + '">⬇ Download ' + (kind === 'excel' ? 'Excel (.xlsx)' : 'CSV') + ' · ' + A.rows.length.toLocaleString('en-US') + ' rows</button></div><p class="muted ml-hint" id="' + P + 'dpdmsg" role="status"></p></section>';
     h += '<section class="dl-p dl-pi"><p class="dl-pt">2 · Score a new file (batch prediction)</p><p class="ml-read">Upload a CSV or Excel file with the same feature columns (' + esc(B.P.feats.slice(0, 8).join(', ')) + (B.P.feats.length > 8 ? ' …' : '') + '). The target column is not needed. You get the file back with the prediction' + (task(B) === 'reg' ? '' : ' and probability') + ' columns.</p>' +
-      '<label class="upt dp-up"><b>⬆ Choose a file to score</b><span>.csv or .xlsx</span><input type="file" data-dscore="' + kind + '" accept=".csv,.xlsx,.tsv,.txt"></label><div id="x4dpscore"></div></section></div>';
+      '<label class="upt dp-up"><b>⬆ Choose a file to score</b><span>.csv or .xlsx</span><input type="file" data-dscore="' + kind + '" accept=".csv,.xlsx,.tsv,.txt"></label><div id="' + P + 'dpscore"></div></section></div>';
     out(h);
   }
   function saveFile(kind, head, rows, name) {
-    var msg = $('x4dpdmsg');
+    var msg = $(P + 'dpdmsg');
     var p = kind === 'excel' ? download(name + '.xlsx', window.HRPdfZip.xlsx(head, rows), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') : download(name + '.csv', '\ufeff' + csvOf(head, rows), 'text/csv;charset=utf-8');
     return p.then(function () { if (msg) msg.textContent = '✓ ' + name + (kind === 'excel' ? '.xlsx' : '.csv') + ' is ready (' + rows.length.toLocaleString('en-US') + ' rows).'; }).catch(function (e) { if (msg) msg.textContent = e && e.code === 'declined' ? 'Download cancelled.' : 'Download failed.'; });
   }
   function scoreFile(file, kind) {
-    var B = D.sel, box = $('x4dpscore'); box.innerHTML = '<p class="muted">Reading ' + esc(file.name) + '…</p>';
+    var B = D.sel, box = $(P + 'dpscore'); box.innerHTML = '<p class="muted">Reading ' + esc(file.name) + '…</p>';
     window.HRUpload.readFile(file).then(function (all) {
       all = all.filter(function (r) { return r.some(function (v) { return !miss(v); }); });
       var hd = all[0].map(String), rows = all.slice(1), al = align(B, hd, rows);
@@ -126,8 +127,8 @@
     var B = D.sel, FI = featInfo(B);
     var h = head(B, 'Prediction page', 'Type the features of a case and press Predict. For several cases at once, separate the values with commas: a single value is used for every case.');
     h += '<section class="dl-p dl-pi dp-form"><div class="dp-fh"><p class="dl-pt">Features · ' + FI.length + '</p><div><button type="button" class="lnk" data-dfill="typ">Fill with a typical case</button><button type="button" class="lnk" data-dfill="ex">Fill with 3 example cases</button><button type="button" class="lnk" data-dfill="clr">Clear</button></div></div><div class="dp-grid">' +
-      FI.map(function (f, q) { return '<label><span>' + esc(f.name) + '</span><input type="text" data-dfe="' + q + '" list="x4dl' + q + '" placeholder="' + (f.num ? 'e.g. ' + f2(f.med, f.ints ? 0 : 2) : 'e.g. ' + esc(f.mode)) + '"><small>' + (f.num ? 'number · ' + f2(f.lo, f.ints ? 0 : 2) + ' to ' + f2(f.hi, f.ints ? 0 : 2) : esc(f.levels.slice(0, 5).join(' / ')) + (f.levels.length > 5 ? ' …' : '')) + '</small>' + (f.num ? '' : '<datalist id="x4dl' + q + '">' + f.levels.map(function (l) { return '<option value="' + esc(l) + '">'; }).join('') + '</datalist>') + '</label>'; }).join('') +
-      '</div><div class="dpfoot"><p id="x4dpfmsg" class="err" role="alert"></p><button type="button" class="btn" id="x4dppred" style="margin-left:auto">Predict →</button></div></section><div id="x4dpres"></div></div>';
+      FI.map(function (f, q) { return '<label><span>' + esc(f.name) + '</span><input type="text" data-dfe="' + q + '" list="' + P + 'dl' + q + '" placeholder="' + (f.num ? 'e.g. ' + f2(f.med, f.ints ? 0 : 2) : 'e.g. ' + esc(f.mode)) + '"><small>' + (f.num ? 'number · ' + f2(f.lo, f.ints ? 0 : 2) + ' to ' + f2(f.hi, f.ints ? 0 : 2) : esc(f.levels.slice(0, 5).join(' / ')) + (f.levels.length > 5 ? ' …' : '')) + '</small>' + (f.num ? '' : '<datalist id="' + P + 'dl' + q + '">' + f.levels.map(function (l) { return '<option value="' + esc(l) + '">'; }).join('') + '</datalist>') + '</label>'; }).join('') +
+      '</div><div class="dpfoot"><p id="' + P + 'dpfmsg" class="err" role="alert"></p><button type="button" class="btn" id="' + P + 'dppred" style="margin-left:auto">Predict →</button></div></section><div id="' + P + 'dpres"></div></div>';
     out(h); D.FI = FI;
   }
   function fill(kind) {
@@ -141,7 +142,7 @@
     });
   }
   function predictHand() {
-    var B = D.sel, FI = D.FI, msg = $('x4dpfmsg'); msg.textContent = '';
+    var B = D.sel, FI = D.FI, msg = $(P + 'dpfmsg'); msg.textContent = '';
     var vals = FI.map(function (f, q) { var v = document.querySelector('[data-dfe="' + q + '"]').value; return v.trim() === '' ? [''] : v.split(',').map(function (x) { return x.trim(); }); });
     var n = Math.max.apply(null, vals.map(function (v) { return v.length; })), bad = [];
     vals.forEach(function (v, q) { if (v.length !== 1 && v.length !== n) bad.push(FI[q].name + ' has ' + v.length + ' values'); });
@@ -150,7 +151,7 @@
     vals.forEach(function (v, q) { var f = FI[q]; v.forEach(function (x) { if (x === '') return; if (f.num && isNaN(num(x))) warn.push(f.name + ': “' + x + '” is not a number'); if (!f.num && f.levels.indexOf(x) < 0) warn.push(f.name + ': “' + x + '” was not seen in Training'); }); });
     var cases = []; for (var c = 0; c < n; c++) cases.push(FI.map(function (f, q) { return vals[q].length === 1 ? vals[q][0] : vals[q][c]; }));
     var sn = B.snap, rows = cases.map(function (cs) { var r = sn.head.map(function () { return ''; }); FI.forEach(function (f, q) { r[sn.head.indexOf(f.name)] = cs[q]; }); return r; });
-    var go = $('x4dppred'); go.disabled = true; go.textContent = 'Predicting…';
+    var go = $(P + 'dppred'); go.disabled = true; go.textContent = 'Predicting…';
     later(function () {
       try {
         var res = api().predict(B, rows), reg = task(B) === 'reg';
@@ -158,7 +159,7 @@
         var h = '<section class="dl-p dl-pi">' + big + '<p class="dl-pt">' + n + ' case' + (n > 1 ? 's' : '') + '</p><div class="citw"><table class="citbl"><thead><tr><th>Case</th><th>Prediction</th>' + (reg ? '' : '<th>Probability</th>') + FI.map(function (f) { return '<th>' + esc(f.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
           cases.map(function (cs, i) { return '<tr><td>' + (i + 1) + '</td><td class="dp-pr"><b>' + (reg ? f2(res[i].pred, 2) : esc(res[i].pred)) + '</b></td>' + (reg ? '' : '<td class="dp-pr"><b>' + (100 * res[i].prob).toFixed(1) + '%</b></td>') + cs.map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' +
           (warn.length ? '<p class="err">Check: ' + esc(warn.slice(0, 6).join(' · ')) + (warn.length > 6 ? ' …' : '') + '. Unknown categories and empty values are treated like a missing value.</p>' : '') + '</section>';
-        $('x4dpres').innerHTML = h; $('x4dpres').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        $(P + 'dpres').innerHTML = h; $(P + 'dpres').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } catch (e) { msg.textContent = 'Could not predict: ' + e.message; }
       go.disabled = false; go.textContent = 'Predict →';
     });
@@ -208,8 +209,8 @@
       ];
       D.ex = ex;
       var h = head(B, 'SQL database', 'SQLite database in your browser · <b>deployment_' + esc(base(B)) + '.db</b> · tables: data, predictions, new_cases, model_info');
-      h += '<div class="dl-g2 dp-sql"><section class="dl-p"><p class="dl-pt">Tables</p><div id="x4dpschema">' + schema() + '</div><div class="dup-act"><button type="button" class="btn" data-dsql="score">Score new_cases →</button><button type="button" class="btn ghostb" data-dsql="dl">⬇ Download .db</button></div><p class="muted ml-hint">1 · INSERT rows into <code>new_cases</code> (or use the example). 2 · <b>Score new_cases</b> writes the predictions into <code>new_cases_scored</code>. 3 · Query it, or download the database and open it in DB Browser for SQLite, DBeaver, Python (sqlite3) or Power BI.</p></section>' +
-        '<section class="dl-p"><p class="dl-pt">SQL</p><div class="dp-exs">' + ex.map(function (e, i) { return '<button type="button" class="lnk" data-dex="' + i + '">' + esc(e[0]) + '</button>'; }).join('') + '</div><textarea id="x4dpsql" class="dp-ta" spellcheck="false">' + esc(ex[0][1]) + '</textarea><div class="dpfoot"><p id="x4dpsmsg" class="err" role="alert"></p><button type="button" class="btn" data-dsql="run" style="margin-left:auto">Run SQL ▶</button></div><div id="x4dpsres"></div></section></div></div>';
+      h += '<div class="dl-g2 dp-sql"><section class="dl-p"><p class="dl-pt">Tables</p><div id="' + P + 'dpschema">' + schema() + '</div><div class="dup-act"><button type="button" class="btn" data-dsql="score">Score new_cases →</button><button type="button" class="btn ghostb" data-dsql="dl">⬇ Download .db</button></div><p class="muted ml-hint">1 · INSERT rows into <code>new_cases</code> (or use the example). 2 · <b>Score new_cases</b> writes the predictions into <code>new_cases_scored</code>. 3 · Query it, or download the database and open it in DB Browser for SQLite, DBeaver, Python (sqlite3) or Power BI.</p></section>' +
+        '<section class="dl-p"><p class="dl-pt">SQL</p><div class="dp-exs">' + ex.map(function (e, i) { return '<button type="button" class="lnk" data-dex="' + i + '">' + esc(e[0]) + '</button>'; }).join('') + '</div><textarea id="' + P + 'dpsql" class="dp-ta" spellcheck="false">' + esc(ex[0][1]) + '</textarea><div class="dpfoot"><p id="' + P + 'dpsmsg" class="err" role="alert"></p><button type="button" class="btn" data-dsql="run" style="margin-left:auto">Run SQL ▶</button></div><div id="' + P + 'dpsres"></div></section></div></div>';
       out(h); runSql();
     }).catch(function (e) { out(head(B, 'SQL database', '<span class="err">' + esc(e.message) + '</span>') + '</div>'); });
   }
@@ -223,12 +224,12 @@
     return '<div class="citw"><table class="citbl"><thead><tr>' + r.columns.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' + r.values.slice(0, 50).map(function (v) { return '<tr>' + v.map(function (x) { return '<td>' + (x == null ? '<span class="muted">NULL</span>' : esc(typeof x === 'number' && !Number.isInteger(x) ? Math.round(x * 10000) / 10000 : x)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' + (r.values.length > 50 ? '<p class="muted ml-hint">First 50 of ' + r.values.length + ' rows.</p>' : '');
   }
   function runSql() {
-    var msg = $('x4dpsmsg'), q = $('x4dpsql').value; msg.textContent = '';
-    try { var res = D.db.exec(q); $('x4dpsres').innerHTML = grid(res); var ch = D.db.getRowsModified(); if (!res.length && ch) $('x4dpsres').innerHTML = '<p class="ml-new">✓ ' + ch + ' row' + (ch > 1 ? 's' : '') + ' changed.</p>'; $('x4dpschema').innerHTML = schema(); }
+    var msg = $(P + 'dpsmsg'), q = $(P + 'dpsql').value; msg.textContent = '';
+    try { var res = D.db.exec(q); $(P + 'dpsres').innerHTML = grid(res); var ch = D.db.getRowsModified(); if (!res.length && ch) $(P + 'dpsres').innerHTML = '<p class="ml-new">✓ ' + ch + ' row' + (ch > 1 ? 's' : '') + ' changed.</p>'; $(P + 'dpschema').innerHTML = schema(); }
     catch (e) { msg.textContent = e.message; }
   }
   function scoreSql() {
-    var B = D.sel, db = D.db, msg = $('x4dpsmsg'); msg.textContent = '';
+    var B = D.sel, db = D.db, msg = $(P + 'dpsmsg'); msg.textContent = '';
     var r = db.exec('SELECT * FROM new_cases ORDER BY case_id')[0];
     if (!r || !r.values.length) { msg.textContent = 'new_cases is empty: INSERT a row first (example: “Insert a new case”).'; return; }
     var sn = B.snap, rows = r.values.map(function (v) { var o = sn.head.map(function () { return ''; }); r.columns.forEach(function (c, k) { var j = sn.head.indexOf(c); if (j >= 0) o[j] = v[k] == null ? '' : String(v[k]); }); return o; });
@@ -241,33 +242,36 @@
         db.run('ALTER TABLE new_cases_scored ADD COLUMN scored_at TEXT');
         var st = db.prepare('INSERT INTO new_cases_scored VALUES (' + r.columns.concat(reg ? ['p', 't'] : ['p', 'q', 't']).map(function () { return '?'; }).join(',') + ')'), now = new Date().toISOString().slice(0, 19).replace('T', ' ');
         r.values.forEach(function (v, i) { st.run(v.concat(reg ? [Math.round(res[i].pred * 100) / 100, now] : [res[i].pred, Math.round(res[i].prob * 10000) / 10000, now])); }); st.free();
-        $('x4dpsql').value = D.ex[4][1]; runSql();
-        $('x4dpsres').insertAdjacentHTML('afterbegin', '<p class="ml-new">✓ ' + r.values.length + ' new case' + (r.values.length > 1 ? 's' : '') + ' scored into <code>new_cases_scored</code>.</p>');
+        $(P + 'dpsql').value = D.ex[4][1]; runSql();
+        $(P + 'dpsres').insertAdjacentHTML('afterbegin', '<p class="ml-new">✓ ' + r.values.length + ' new case' + (r.values.length > 1 ? 's' : '') + ' scored into <code>new_cases_scored</code>.</p>');
       } catch (e) { msg.textContent = 'Could not score: ' + e.message; }
     });
   }
 
   // ---------- events ----------
   function mount() {
-    if (!$('x4dppanel')) return;
+    if (!$(P + 'dppanel')) return;
     var wait = setInterval(function () { if (!api()) return; clearInterval(wait); api().onChange(function () { render(); }); render(); }, 150);
-    new MutationObserver(function () { if (!$('x4dppanel').hidden) render(); }).observe($('x4dppanel'), { attributes: true, attributeFilter: ['hidden'] });
-    var sess = $('sess4');
+    new MutationObserver(function () { if (!$(P + 'dppanel').hidden) render(); }).observe($(P + 'dppanel'), { attributes: true, attributeFilter: ['hidden'] });
+    var sess = $(SESS);
     sess.addEventListener('click', function (e) {
       var b, L = api() ? api().list() : [];
-      if ((b = e.target.closest('[data-dsel]'))) { D.sel = L[+b.getAttribute('data-dsel')]; D.mode = null; $('x4dpout').hidden = true; render(); return; }
-      if ((b = e.target.closest('[data-drem]'))) { var B = L[+b.getAttribute('data-drem')]; if (B === D.sel) { D.sel = null; $('x4dpout').hidden = true; } api().remove(B); return; }
+      if ((b = e.target.closest('[data-dsel]'))) { D.sel = L[+b.getAttribute('data-dsel')]; D.mode = null; $(P + 'dpout').hidden = true; render(); return; }
+      if ((b = e.target.closest('[data-drem]'))) { var B = L[+b.getAttribute('data-drem')]; if (B === D.sel) { D.sel = null; $(P + 'dpout').hidden = true; } api().remove(B); return; }
       if ((b = e.target.closest('[data-dadd]'))) { var all = api().built().filter(function (x) { return L.indexOf(x) < 0; }), B2 = all[+b.getAttribute('data-dadd')]; D.sel = B2; api().add(B2); return; }
       if ((b = e.target.closest('[data-dch]'))) { D.mode = b.getAttribute('data-dch'); render(); if (D.mode === 'excel' || D.mode === 'csv') fileOut(D.mode); else if (D.mode === 'hand') handOut(); else sqlOut(); return; }
       if ((b = e.target.closest('[data-ddl]'))) { var k = b.getAttribute('data-ddl'), A = allRows(D.sel); saveFile(k, A.head, A.rows, 'predictions_' + base(D.sel)); return; }
       if ((b = e.target.closest('[data-dsdl]'))) { if (D.scored) saveFile(b.getAttribute('data-dsdl'), D.scored.head, D.scored.rows, D.scored.name); return; }
       if ((b = e.target.closest('[data-dfill]'))) { fill(b.getAttribute('data-dfill')); return; }
-      if (e.target.closest('#x4dppred')) return predictHand();
-      if ((b = e.target.closest('[data-dex]'))) { $('x4dpsql').value = D.ex[+b.getAttribute('data-dex')][1]; runSql(); return; }
+      if (e.target.closest('#' + P + 'dppred')) return predictHand();
+      if ((b = e.target.closest('[data-dex]'))) { $(P + 'dpsql').value = D.ex[+b.getAttribute('data-dex')][1]; runSql(); return; }
       if ((b = e.target.closest('[data-dsql]'))) { var a = b.getAttribute('data-dsql'); if (a === 'run') runSql(); if (a === 'score') scoreSql(); if (a === 'dl') download('deployment_' + base(D.sel) + '.db', D.db.export(), 'application/x-sqlite3'); return; }
     });
     sess.addEventListener('change', function (e) { var t = e.target; if (t.hasAttribute('data-dscore') && t.files && t.files[0]) { scoreFile(t.files[0], t.getAttribute('data-dscore')); t.value = ''; } });
-    sess.addEventListener('keydown', function (e) { if (e.target.id === 'x4dpsql' && (e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runSql(); } });
+    sess.addEventListener('keydown', function (e) { if (e.target.id === P + 'dpsql' && (e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runSql(); } });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+  }
+  DEP('x4', 'sess4', 'HRDeploy');
+  DEP('x5', 'sess5', 'HRDeploy5');
 })();

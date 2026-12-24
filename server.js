@@ -58,11 +58,41 @@ function serve(req, res, p) {
   });
 }
 
+// ---- web scraping practice (Session 5): fetch a page from an allowed site for the Lab's Web scraper ----------------
+// Only listed hosts, http(s), GET, at most 3 redirects (each checked), 15 s, 3 MB, HTML / XML / text; 20 pages a minute
+// per signed-in student. No cookies or headers of the student are forwarded.
+const SCRAPE_HOSTS = new Set(["books.toscrape.com", "quotes.toscrape.com", "www.scrapethissite.com", "webscraper.io", "en.wikipedia.org", "az.wikipedia.org",
+  "www.cbar.az", "cbar.az", "www.stat.gov.az", "stat.gov.az", "data.worldbank.org", "news.ycombinator.com"]);
+const scrapeHits = new Map();
+async function scrape(req, res, u, who) {
+  const now = Date.now(), k = who || String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "");
+  const hits = (scrapeHits.get(k) || []).filter((t) => now - t < 60000); hits.push(now); scrapeHits.set(k, hits);
+  if (scrapeHits.size > 5000) scrapeHits.clear();
+  if (hits.length > 20) return json(res, 429, { ok: false, error: "Too many pages in a minute: wait a little (be polite to the site)." });
+  let target; try { target = new URL(String(u.searchParams.get("url") || "")); } catch (e) { return json(res, 400, { ok: false, error: "Not a valid URL." }); }
+  for (let hop = 0; hop < 4; hop++) {
+    if (!/^https?:$/.test(target.protocol) || !SCRAPE_HOSTS.has(target.hostname) || (target.port && target.port !== "80" && target.port !== "443"))
+      return json(res, 403, { ok: false, error: target.hostname + " is not on the allowed list." });
+    let r;
+    try { r = await fetch(target.href, { redirect: "manual", headers: { "User-Agent": "DSA-Statistics-Lab/1.0 (student web scraping practice)", "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.5" }, signal: AbortSignal.timeout(15000) }); }
+    catch (e) { return json(res, 502, { ok: false, error: "The site did not answer." }); }
+    if (r.status >= 300 && r.status < 400 && r.headers.get("location")) { target = new URL(r.headers.get("location"), target); continue; }
+    if (!r.ok) return json(res, 502, { ok: false, error: "The site answered HTTP " + r.status + "." });
+    const type = r.headers.get("content-type") || "";
+    if (!/html|xml|text\/plain/.test(type)) return json(res, 415, { ok: false, error: "Not a web page (" + type.split(";")[0] + ")." });
+    const reader = r.body.getReader(), chunks = []; let size = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > 3e6) { try { reader.cancel(); } catch (e) {} return json(res, 413, { ok: false, error: "The page is larger than 3 MB." }); } chunks.push(value); }
+    const html = Buffer.concat(chunks).toString("utf8");
+    return json(res, 200, { ok: true, url: target.href, type: type, html: html });
+  }
+  return json(res, 508, { ok: false, error: "Too many redirects." });
+}
+
 http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x");
   let p; try { p = decodeURIComponent(u.pathname); } catch (e) { res.writeHead(400); return res.end(); }
   if (p === "/health") { res.writeHead(200); return res.end("ok"); }
-  if (!GATE) return serve(req, res, p);
+  if (!GATE) return p === "/scrape" ? scrape(req, res, u, "") : serve(req, res, p);
 
   // sign in with the portal username / phone and password (the page posts here; same origin, no CORS)
   if (p === "/__signin" && req.method === "POST") {
@@ -90,7 +120,7 @@ http.createServer(async (req, res) => {
   }
 
   const c = await check(cookieOf(req));
-  if (c.ok) return serve(req, res, p);
+  if (c.ok) return p === "/scrape" ? scrape(req, res, u, cookieOf(req).slice(0, 40)) : serve(req, res, p);
   if (c.down) { res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Retry-After": "30" }); return res.end("Statistics Lab: server müvəqqəti cavab vermir. Bir az sonra səhifəni yeniləyin."); }
   const page = req.method === "GET" && (p.endsWith("/") || p.endsWith(".html") || /text\/html/.test(req.headers.accept || ""));
   if (page) return signinPage(res, 200);
