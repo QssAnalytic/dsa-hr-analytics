@@ -32,7 +32,14 @@
     { id: 'brent', file: 'Brent_oil_monthly.csv', name: 'Brent oil price · monthly', desc: 'USD per barrel, 1987 → today', src: 'U.S. EIA via datahub.io', use: 'Time series · forecast the oil price', kind: 'ts' },
     { id: 'cpi', file: 'US_CPI_inflation_monthly.csv', name: 'US CPI & inflation · monthly', desc: 'Consumer price index and monthly inflation, 1990 → today', src: 'U.S. BLS via datahub.io', use: 'Time series · trend, inflation shocks', kind: 'ts' },
     { id: 'sp', file: 'SP500_monthly.csv', name: 'S&P 500 · monthly', desc: 'Index, earnings, dividends, 10-year interest rate, PE10, 1990 → today', src: 'Robert Shiller data via datahub.io', use: 'Finance · time series · regression', kind: 'ts' },
-    { id: 'air', file: 'Airline_passengers_monthly.csv', name: 'Airline passengers · monthly', desc: '1949–1960 · the classic series with trend and seasonality', src: 'Box & Jenkins (1976)', use: 'Time series · seasonality · Holt-Winters', kind: 'ts' }
+    { id: 'air', file: 'Airline_passengers_monthly.csv', name: 'Airline passengers · monthly', desc: '1949–1960 · the classic series with trend and seasonality', src: 'Box & Jenkins (1976)', use: 'Time series · seasonality · Holt-Winters', kind: 'ts' },
+    { id: 'aze', file: 'Azerbaijan_economy_annual.csv', name: 'Azerbaijan economy · annual', desc: '1995–2025 · GDP per capita, GDP growth, inflation', src: 'World Bank (WDI) via datahub.io', use: 'Time series · annual trend · Holt, linear trend', kind: 'ts' },
+    { id: 'car', file: 'Car_sales_Quebec_monthly.csv', name: 'Car sales (Quebec) · monthly', desc: '1960–1968 · clear trend and yearly season', src: 'Abraham & Ledolter (1983)', use: 'Practice · Holt-Winters', kind: 'tsp' },
+    { id: 'champ', file: 'Champagne_sales_monthly.csv', name: 'Champagne sales · monthly', desc: '1964–1972 · huge December peak every year', src: 'Makridakis & Wheelwright (1989)', use: 'Practice · strong seasonality', kind: 'tsp' },
+    { id: 'shamp', file: 'Shampoo_sales_monthly.csv', name: 'Shampoo sales · monthly', desc: '3 years · short series, trend, no season', src: 'Makridakis, Wheelwright & Hyndman (1998)', use: 'Practice · Holt, ARIMA', kind: 'tsp' },
+    { id: 'temp', file: 'Melbourne_min_temperature_daily.csv', name: 'Melbourne min temperature · daily', desc: '1981–1990 · 3,650 days, yearly cycle', src: 'Australian Bureau of Meteorology', use: 'Practice · daily data, monthly view', kind: 'tsp' },
+    { id: 'birth', file: 'Daily_births_California_1959.csv', name: 'Daily births (California) · 1959', desc: '365 days · mostly noise, no trend', src: 'Brockwell & Davis (1996)', use: 'Practice · when naive is hard to beat', kind: 'tsp' },
+    { id: 'sun', file: 'Sunspots_monthly.csv', name: 'Sunspots · monthly', desc: '1749–1983 · ~11-year cycle, not a season', src: 'SIDC via Hyndman', use: 'Practice · cycle vs season', kind: 'tsp' }
   ];
   function openEcon(id, then) {
     var d = ECON.filter(function (x) { return x.id === id; })[0]; if (!d) return;
@@ -42,9 +49,10 @@
       .catch(function () { msg.textContent = 'Could not open ' + d.file + '. Reload the page and try again.'; });
   }
   function renderEcon() {
-    $('x5econbox').innerHTML = '<p class="dpk">ECONOMY DATA SETS · PUBLIC DATA</p><div class="s5-cards">' + ECON.map(function (d) {
+    function cards(k, t) { return '<p class="dpk">' + t + '</p><div class="s5-cards">' + ECON.filter(function (d) { return k.indexOf(d.kind) >= 0; }).map(function (d) {
       return '<button type="button" class="s5-card" data-econ="' + d.id + '"><b>' + esc(d.name) + '</b><span>' + esc(d.desc) + '</span><small>' + esc(d.use) + ' · ' + esc(d.src) + '</small></button>';
-    }).join('') + '</div>';
+    }).join('') + '</div>'; }
+    $('x5econbox').innerHTML = cards(['panel', 'ts'], 'ECONOMY DATA SETS · PUBLIC DATA') + cards(['tsp'], 'TIME SERIES FORECASTING PRACTICE');
   }
 
   // ---------- tools: one open at a time (with the s3.js tools of this page) ----------
