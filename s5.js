@@ -222,6 +222,7 @@
   // ---------- events ----------
   function mount() {
     Object.keys(OWN).forEach(function (k) { $('x5' + k).addEventListener('click', function () { openOwn(k); }); });
+    $('x5full').addEventListener('click', function () { var f = $('b-full'); if (f) f.click(); });
     $('x5econ').addEventListener('click', function () { var b = $('x5econbox'); if (b.hidden) renderEcon(); b.hidden = !b.hidden; });
     var sess = $('sess5');
     sess.addEventListener('click', function (e) {
