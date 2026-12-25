@@ -41,11 +41,12 @@
   function bucket(t, to) { var d = new Date(t); return to === 'Y' ? Date.UTC(d.getUTCFullYear(), 0, 1) : to === 'Q' ? Date.UTC(d.getUTCFullYear(), Math.floor(d.getUTCMonth() / 3) * 3, 1) : Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); }
 
   // ---------- state ----------
-  var T = { view: 'explore', date: null, val: null, grp: '', gval: '', agg: 'mean', res: 'none', m: 0, h: 12, ma: 12, mode: 'add', p: 2, d: 1, dd: 0, metric: 'RMSE', show: null, opt: false, models: { naive: 1, snaive: 1, ma: 1, ses: 1, holt: 1, hw: 1, lin: 1, ar: 1 }, key: '', last: null };
+  var T = { view: 'explore', date: null, val: null, grp: '', gval: '', agg: 'mean', res: 'none', m: 0, h: 12, ma: 12, mode: 'add', p: 2, d: 1, dd: 0, metric: 'RMSE', show: null, opt: false, models: { naive: 1, snaive: 1, ma: 1, ses: 1, holt: 1, hw: 1, lin: 1, ar: 1, prophet: 1, nprophet: 1, orbit: 1 }, key: '', last: null };
   var MODELS = [
     ['naive', 'Naive', 'next = last value'], ['snaive', 'Seasonal naive', 'next = same month last year'], ['ma', 'Moving average', 'mean of the last k'],
     ['ses', 'Simple exponential smoothing', 'level · α'], ['holt', 'Holt', 'level + trend · α, β'], ['hw', 'Holt-Winters', 'level + trend + season · α, β, γ'],
-    ['lin', 'Linear trend + season', 'regression on time and month'], ['ar', 'ARIMA(p,d,0)', 'autoregression on the differenced series']
+    ['lin', 'Linear trend + season', 'regression on time and month'], ['ar', 'ARIMA(p,d,0)', 'autoregression on the differenced series'],
+    ['prophet', 'Prophet-style', 'changepoint trend + Fourier season (Meta)'], ['nprophet', 'NeuralProphet-style', 'Prophet + AR-Net lags'], ['orbit', 'Orbit DLT-style', 'global + damped local trend + season (Uber)']
   ];
   function cols() { return site().allCols(); }
   function guess() {
@@ -186,6 +187,83 @@
       return lv.slice(y.length);
     } };
   }
+
+  // ---------- Prophet, NeuralProphet and Orbit, rebuilt in JavaScript (the Python libraries cannot run in a browser) ----------
+  // ridge least squares: pen[i] is added to the diagonal for coefficient i
+  function ridge(X, y, pen) {
+    var p = X[0].length, A = [], i, j, k;
+    for (i = 0; i < p; i++) { A.push([]); for (j = 0; j <= p; j++) A[i].push(0); }
+    X.forEach(function (r, t) { for (i = 0; i < p; i++) { if (!r[i]) continue; for (j = 0; j < p; j++) A[i][j] += r[i] * r[j]; A[i][p] += r[i] * y[t]; } });
+    for (i = 0; i < p; i++) A[i][i] += (pen[i] || 0) + 1e-9;
+    for (i = 0; i < p; i++) { var mx = i; for (k = i + 1; k < p; k++) if (Math.abs(A[k][i]) > Math.abs(A[mx][i])) mx = k; var tmp = A[i]; A[i] = A[mx]; A[mx] = tmp; var pv = A[i][i] || 1e-12; for (j = i; j <= p; j++) A[i][j] /= pv; for (k = 0; k < p; k++) if (k !== i) { var f = A[k][i]; for (j = i; j <= p; j++) A[k][j] -= f * A[i][j]; } }
+    return A.map(function (r) { return r[p]; });
+  }
+  function dot(r, b) { var s = 0; for (var q = 0; q < r.length; q++) s += r[q] * b[q]; return s; }
+  // Prophet: y(t) = k·t + Σ δ_j·(t − c_j)+ + Fourier season;  25 changepoints in the first 80% of the history, δ shrunk (changepoint prior)
+  function prophetDesign(n, m, t0) {
+    var nc = Math.min(25, Math.max(0, Math.floor(0.8 * n) - 2)), cps = [];
+    for (var c = 1; c <= nc; c++) cps.push(Math.floor(c * 0.8 * n / (nc + 1)));
+    var K = m > 1 ? Math.min(10, Math.floor((m - 1) / 2) + (m % 2 ? 0 : 0)) : 0, half = m > 1 && m % 2 === 0;
+    function row(i) {
+      var t = i / n, r = [1, t];
+      cps.forEach(function (cp) { r.push(i > cp ? (i - cp) / n : 0); });
+      for (var k = 1; k <= K; k++) { var w = 2 * Math.PI * k * (t0 + i) / m; r.push(Math.sin(w), Math.cos(w)); }
+      if (half) r.push(Math.cos(Math.PI * (t0 + i)));
+      return r;
+    }
+    return { row: row, nc: nc, K: K, p: 2 + nc + 2 * K + (half ? 1 : 0) };
+  }
+  function prophetFit(y, m, t0, lam) {
+    var n = y.length, D = prophetDesign(n, m, t0), sc = Math.max.apply(null, y.map(Math.abs)) || 1, ys = y.map(function (v) { return v / sc; });
+    var X = y.map(function (v, i) { return D.row(i); }), pen = []; for (var q = 0; q < D.p; q++) pen.push(q >= 2 && q < 2 + D.nc ? lam : q >= 2 + D.nc ? 0.01 : 0);
+    var b = ridge(X, ys, pen);
+    return { fitted: X.map(function (r) { return dot(r, b) * sc; }), b: b, D: D, sc: sc, n: n,
+      at: function (i) { // past: the fitted curve; future: the last slope continues (Prophet's mean forecast), season repeats
+        if (i < n) return dot(D.row(i), b) * sc;
+        var r = D.row(n - 1), r2 = D.row(i), base = dot(r.slice(0, 2 + D.nc), b.slice(0, 2 + D.nc)), slope = b[1]; for (var c = 0; c < D.nc; c++) slope += b[2 + c];
+        var sea = dot(r2.slice(2 + D.nc), b.slice(2 + D.nc));
+        return (base + slope * (i - n + 1) / n + sea) * sc;
+      } };
+  }
+  function fProphet(y, m, t0, mult) {
+    if (y.length < 8) return null;
+    var lg = mult && y.every(function (v) { return v > 0; }), z = lg ? y.map(Math.log) : y.slice(), v = Math.max(2, Math.min(m > 1 ? m : 4, Math.floor(z.length / 5)));
+    var best = null; [0.1, 1, 10, 100].forEach(function (lam) { var P = prophetFit(z.slice(0, -v), m, t0, lam), e = 0; for (var i = 0; i < v; i++) { var d = z[z.length - v + i] - P.at(z.length - v + i); e += d * d; } if (!best || e < best.e) best = { e: e, lam: lam }; });
+    var P = prophetFit(z, m, t0, best.lam), back = function (x) { return lg ? Math.exp(x) : x; };
+    return { fitted: P.fitted.map(back), P: P, lg: lg, prm: (P.D.nc) + ' changepoints · ' + (P.D.K ? P.D.K + ' Fourier pairs · ' : '') + 'prior λ = ' + best.lam + (lg ? ' · multiplicative (log)' : ''),
+      fc: function (h) { var o = []; for (var i = 0; i < h; i++) o.push(back(P.at(y.length + i))); return o; } };
+  }
+  // NeuralProphet: the Prophet part + AR-Net on the last p values (AR-Net without hidden layers = linear, sparsity by shrinkage)
+  function fNProphet(y, m, t0, mult) {
+    var B = fProphet(y, m, t0, mult); if (!B) return null;
+    var lg = B.lg, z = lg ? y.map(Math.log) : y, base = B.P.fitted, r = z.map(function (v, i) { return v - base[i]; }), p = Math.max(1, Math.min(m > 1 ? m : 3, Math.floor(y.length / 6)));
+    if (r.length < p + 8) return null;
+    var X = [], Y = []; for (var t = p; t < r.length; t++) { var row = []; for (var i = 1; i <= p; i++) row.push(r[t - i]); X.push(row); Y.push(r[t]); }
+    var sd0 = sd(r) || 1, pen = X[0].map(function () { return 0.5 * X.length * 0.01; }), b = ridge(X, Y, pen);
+    var back = function (x) { return lg ? Math.exp(x) : x; };
+    var fit = z.map(function (v, t) { if (t < p) return NaN; var s = 0; for (var i = 1; i <= p; i++) s += b[i - 1] * r[t - i]; return back(base[t] + s); });
+    return { fitted: fit, prm: 'Prophet part + AR-Net ' + p + ' lags' + (lg ? ' · log' : ''), fc: function (h) {
+      var rr = r.slice(), o = []; for (var k = 0; k < h; k++) { var s = 0; for (var i = 1; i <= p; i++) s += b[i - 1] * rr[rr.length - i]; rr.push(s); o.push(back(B.P.at(y.length + k) + s)); } return o; } };
+  }
+  // Orbit DLT: global linear trend + damped local level/slope + season (point estimate by grid search; Orbit itself samples the posterior)
+  function dhw(z, m, a, b, g, ph) {
+    var M = m > 1 && z.length >= 2 * m + 2 ? m : 1, l = mean(z.slice(0, M)), t = 0, S = [], f = [];
+    for (var k = 0; k < M; k++) S.push(M > 1 ? z[k] - l : 0);
+    for (var i = 0; i < z.length; i++) {
+      var si = S[i % M]; if (i < M) { f.push(NaN); continue; }
+      f.push(l + ph * t + si);
+      var l0 = l; l = a * (z[i] - si) + (1 - a) * (l + ph * t); t = b * (l - l0) + (1 - b) * ph * t; if (M > 1) S[i % M] = g * (z[i] - l) + (1 - g) * si;
+    }
+    return { fitted: f, l: l, t: t, S: S, M: M, n: z.length };
+  }
+  function fOrbit(y, m, t0) {
+    if (y.length < 10) return null;
+    var n = y.length, X = y.map(function (v, i) { return [1, i]; }), o = ols(X, y), g0 = o.b[0], g1 = o.b[1], z = y.map(function (v, i) { return v - g0 - g1 * i; }), best = null;
+    [0.1, 0.3, 0.5, 0.8].forEach(function (a) { [0.01, 0.05, 0.2].forEach(function (b) { [0.05, 0.2, 0.5].forEach(function (g) { [0.8, 0.9, 0.98].forEach(function (ph) { var R = dhw(z, m, a, b, g, ph), s = sse(z, R.fitted); if (isFinite(s) && (!best || s < best.s)) best = { s: s, a: a, b: b, g: g, ph: ph, R: R }; }); }); }); });
+    var R = best.R;
+    return { fitted: R.fitted.map(function (v, i) { return v + g0 + g1 * i; }), prm: 'global trend ' + f2(g1, 3) + ' · damping φ = ' + best.ph + ' · α = ' + best.a + ', β = ' + best.b + (R.M > 1 ? ', γ = ' + best.g : ''),
+      fc: function (h) { var out = [], damp = 0; for (var i = 1; i <= h; i++) { damp += Math.pow(best.ph, i); out.push(g0 + g1 * (n - 1 + i) + R.l + damp * R.t + R.S[(n + i - 1) % R.M]); } return out; } };
+  }
   function fit(id, y, S, t0) {
     var m = S.m;
     if (id === 'naive') return fNaive(y);
@@ -196,6 +274,9 @@
     if (id === 'hw') return fHW(y, m, T.mode === 'mult');
     if (id === 'lin') return fLin(y, m, t0);
     if (id === 'ar') return fAR(y, T.p, T.d);
+    if (id === 'prophet') return fProphet(y, m, t0, T.mode === 'mult');
+    if (id === 'nprophet') return fNProphet(y, m, t0, T.mode === 'mult');
+    if (id === 'orbit') return fOrbit(y, m, t0);
   }
   function metrics(a, f) { var e = 0, s = 0, p = 0, n = 0, np = 0; for (var i = 0; i < a.length; i++) { if (isNaN(f[i])) continue; var d = a[i] - f[i]; e += Math.abs(d); s += d * d; n++; if (a[i] !== 0) { p += Math.abs(d / a[i]); np++; } } return { MAE: e / n, RMSE: Math.sqrt(s / n), MAPE: np ? 100 * p / np : NaN }; }
 
