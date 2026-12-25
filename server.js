@@ -62,7 +62,7 @@ function serve(req, res, p) {
 // Only listed hosts, http(s), GET, at most 3 redirects (each checked), 15 s, 3 MB, HTML / XML / text; 20 pages a minute
 // per signed-in student. No cookies or headers of the student are forwarded.
 const SCRAPE_HOSTS = new Set(["books.toscrape.com", "quotes.toscrape.com", "www.scrapethissite.com", "webscraper.io", "en.wikipedia.org", "az.wikipedia.org",
-  "www.cbar.az", "cbar.az", "www.stat.gov.az", "stat.gov.az", "data.worldbank.org", "news.ycombinator.com"]);
+  "www.cbar.az", "cbar.az", "www.stat.gov.az", "stat.gov.az", "data.worldbank.org", "news.ycombinator.com", "dsa.az", "www.dsa.az"]);
 const scrapeHits = new Map();
 async function scrape(req, res, u, who) {
   const now = Date.now(), k = who || String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "");

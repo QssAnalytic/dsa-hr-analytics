@@ -56,7 +56,7 @@
     { id: 'jobs', name: 'İş Elanları · job ads', desc: '36 data jobs on 3 pages · role, company, city, salary', page: jobsPage, n: 3, base: 'jobs-', row: 'div.job', fields: [['role', '.title', 'text', 'none'], ['company', '.company', 'text', 'none'], ['city', '.city', 'text', 'none'], ['salary', '.salary', 'text', 'none'], ['skills', '.skills', 'text', 'none']], next: 'li.next a' },
     { id: 'fx', name: 'Valyuta məzənnələri · rates', desc: 'One HTML table · code, currency, rate', page: fxPage, n: 1, base: 'fx-', row: 'table.rates tbody tr', fields: [['code', 'td:nth-child(1)', 'text', 'none'], ['currency', 'td:nth-child(2)', 'text', 'none'], ['rate_azn', 'td:nth-child(4)', 'text', 'number']], next: '' }
   ];
-  var ALLOWED = ['books.toscrape.com', 'quotes.toscrape.com', 'www.scrapethissite.com', 'webscraper.io', 'en.wikipedia.org', 'az.wikipedia.org', 'www.cbar.az', 'cbar.az', 'www.stat.gov.az', 'stat.gov.az', 'data.worldbank.org', 'news.ycombinator.com'];
+  var ALLOWED = ['books.toscrape.com', 'quotes.toscrape.com', 'www.scrapethissite.com', 'webscraper.io', 'en.wikipedia.org', 'az.wikipedia.org', 'www.cbar.az', 'cbar.az', 'www.stat.gov.az', 'stat.gov.az', 'data.worldbank.org', 'news.ycombinator.com', 'dsa.az', 'www.dsa.az'];
 
   // ---------- state ----------
   var W = { src: 'practice', site: 'books', url: 'https://books.toscrape.com/catalogue/page-1.html', html: '', pageUrl: '', tab: 'page', row: '', fields: [], next: '', maxp: 3, delay: 1, res: null, err: '' };
@@ -174,7 +174,8 @@
   function loadPractice(id) { W.site = id; var S = P(); W.html = S.page(1); W.pageUrl = 'practice://' + S.base + '1.html'; W.row = ''; W.fields = []; W.next = S.next; W.maxp = S.n; W.err = ''; W.res = null; $('x5scout').hidden = true; render(); }
   function fetchReal() {
     var u = W.url.trim(), host; W.err = '';
-    try { host = new URL(u).host; } catch (e) { W.err = 'Not a valid URL.'; return render(); }
+    if (u && !/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) { u = 'https://' + u.replace(/^\/+/, ''); W.url = u; }
+    try { host = new URL(u).host; } catch (e) { W.err = 'Not a valid URL. Write a web address such as https://books.toscrape.com'; return render(); }
     if (ALLOWED.indexOf(host) < 0) { W.err = host + ' is not on the allowed list. Practise on the allowed sites, or scrape it with Python on your computer (respect robots.txt and the site’s terms).'; return render(); }
     var b = document.querySelector('[data-scfetch]'); if (b) { b.disabled = true; b.textContent = 'Fetching…'; }
     getPage(u).then(function (p) { W.html = p.html; W.pageUrl = p.url; W.row = ''; W.fields = []; W.next = ''; W.maxp = 1; W.res = null; $('x5scout').hidden = true; render(); })
