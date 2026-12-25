@@ -252,7 +252,7 @@
   }
   function out(h) { var o = $('x5tsout'); o.innerHTML = '<div class="dl">' + h + '</div>'; o.hidden = false; later(function () { o.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }
   function run() {
-    var msg = $('x5tsmsg'); msg.textContent = '';
+    T.ran = true; var msg = $('x5tsmsg'); msg.textContent = '';
     var S; try { S = series(); } catch (e) { msg.textContent = e.message; return; }
     if (T.view === 'explore') return explore(S);
     if (T.view === 'decomp') return decomp(S, msg);
@@ -352,7 +352,7 @@
     var p = $('x5tspanel');
     p.addEventListener('click', function (e) {
       var b;
-      if ((b = e.target.closest('[data-tsv]'))) { T.view = b.getAttribute('data-tsv'); render(); return; }
+      if ((b = e.target.closest('[data-tsv]'))) { var had = T.ran; T.view = b.getAttribute('data-tsv'); var o = $('x5tsout'); o.innerHTML = ''; o.hidden = true; render(); if (had && T.view !== 'fc') $('x5tsgo').click(); return; }
       if (e.target.closest('[data-tsopt]')) { T.opt = !T.opt; render(); return; }
       if (e.target.closest('#x5tsgo')) { var g = $('x5tsgo'); g.disabled = true; g.textContent = 'Running…'; later(function () { try { run(); } finally { var g2 = $('x5tsgo'); if (g2) { g2.disabled = false; render(); } } }); return; }
     });
