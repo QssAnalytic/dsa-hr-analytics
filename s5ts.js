@@ -448,7 +448,7 @@
       if ((b = e.target.closest('[data-tsshow]'))) { T.show = b.getAttribute('data-tsshow'); fcOut(); return; }
       if ((b = e.target.closest('[data-tsx]'))) {
         var X = fcTable(), csv = HRS5.csvOf(X.head, X.rows);
-        if (b.getAttribute('data-tsx') === 'csv') HRS5.download(X.name + '.csv', csv, 'text/csv'); else { HRS5.openTable(X.name + '.csv', csv); b.textContent = '✓ Opened as a new data tab'; }
+        if (b.getAttribute('data-tsx') === 'csv') HRS5.download(X.name + '.csv', csv, 'text/csv'); else { HRS5.openTable(X.name + '.csv', csv); b.textContent = '✓ Opened as a new data tab (top of the page)'; setTimeout(function () { var f = $('b-full'); if (f) f.click(); }, 400); }
       }
     });
     if (site() && site().onData) site().onData(function () { if (!p.hidden) render(); });
